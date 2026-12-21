@@ -31,11 +31,9 @@ struct MainView: View {
                         .transition(.opacity)
                 } else {
                     VStack(spacing: 14) {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.system(size: 56))
-                            .foregroundStyle(.secondary)
+                        EmptyStateDownloadIcon(tint: .secondary)
                         Text("选择一个下载任务查看详情")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.primary.opacity(0.62))
                     }
                     .transition(.opacity)
                 }
@@ -261,6 +259,28 @@ private struct ClearListButton: View {
     }
 }
 
+// MARK: - 空状态图标
+
+/// 左侧列表与右侧详情共用同一尺寸与构图，避免空状态图标大小、位置不一致。
+private struct EmptyStateDownloadIcon: View {
+    let tint: Color
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(tint.opacity(0.10))
+                .frame(width: 92, height: 92)
+            Circle()
+                .fill(tint.opacity(0.05))
+                .frame(width: 68, height: 68)
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 36, weight: .light))
+                .foregroundStyle(tint)
+        }
+        .frame(width: 92, height: 92)
+    }
+}
+
 // MARK: - 空状态
 
 struct EmptyListView: View {
@@ -268,26 +288,17 @@ struct EmptyListView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(QDTheme.accent.opacity(0.10))
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .fill(QDTheme.accent.opacity(0.05))
-                    .frame(width: 68, height: 68)
-                Image(systemName: "arrow.down.circle")
-                    .font(.system(size: 36, weight: .light))
-                    .foregroundStyle(QDTheme.accentGradient)
-            }
+            EmptyStateDownloadIcon(tint: QDTheme.accent)
 
             VStack(spacing: 5) {
                 Text("暂无下载任务")
                     .font(.headline)
-                Text("点击「新建下载」开始，\n或在浏览器中点击下载链接，速下会自动接管。")
+                    .foregroundStyle(Color.primary.opacity(0.72))
+                Text("点击「新建下载」或从浏览器接管下载。")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.48))
                     .multilineTextAlignment(.center)
-                    .lineSpacing(3)
+                    .lineSpacing(2)
             }
 
             Button {
