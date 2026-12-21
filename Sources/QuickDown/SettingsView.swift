@@ -147,6 +147,8 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 2)
             Toggle("下载完成后通知", isOn: $settings.notifyOnComplete)
+            Toggle("下载完成后自动从队列中移除", isOn: $settings.autoRemoveCompleted)
+                .help("下载完成后自动移除列表记录，已下载的文件会保留")
             Toggle("按分类保存到子文件夹", isOn: $settings.sortIntoCategories)
             Text("视频 / 音乐 / 压缩包 / 图片 / 应用程序 / 文档 / 代码 / 其他")
                 .font(.caption)
