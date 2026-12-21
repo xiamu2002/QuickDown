@@ -35,9 +35,6 @@ struct MainView: View {
                         tint: Color.secondary.opacity(0.72),
                         showsNewDownload: false
                     )
-                    // 右侧详情面板从窗口顶部开始，左侧空状态从列表标题栏下方开始；
-                    // 向下补偿两者的垂直中心差，使图标和说明文字分别处于同一水平线。
-                    .offset(y: 52)
                     .transition(.opacity)
                 }
             }
@@ -120,15 +117,17 @@ struct MainView: View {
                 }
                 .padding(.bottom, 10)
             }
-            .overlay {
-                if model.records.isEmpty {
-                    EmptyListView()
-                }
-            }
         }
         .frame(width: 430)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        // 空状态覆盖整个左侧面板，而不是仅覆盖标题栏下方的滚动区域。
+        // 这样左右两侧的 EmptyStatePanel 都以同一窗口内容区中心为基准。
+        .overlay {
+            if model.records.isEmpty {
+                EmptyListView()
+            }
+        }
     }
 
     @ToolbarContentBuilder
