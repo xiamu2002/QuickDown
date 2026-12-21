@@ -132,8 +132,9 @@ struct MainView: View {
             } label: {
                 Label("清理已完成", systemImage: "trash")
             }
-            // 保持工具栏按钮始终可用；没有已完成记录时，确认后清理逻辑自然不做任何修改。
-            .help("仅清理已完成的下载记录，不影响正在下载或其他未完成任务")
+            // 只有存在已完成记录（可清理的下载历史）时才启用垃圾桶。
+            .disabled(!model.records.contains(where: { $0.status == .completed }))
+            .help("仅清理已完成的下载记录；没有可清理记录时不可用")
 
             QDDivider()
 
@@ -177,8 +178,7 @@ struct MainView: View {
 
     @ViewBuilder
     private func rowMenu(_ rec: DownloadRecord) -> some View {
-        // 已完成任务没有暂停/继续/重试可言，不再展示灰色项，直接给最常用的文件操作
-        if rec.status != .completed {
+        // 已完成任务没有暂停/继续/重试可言，不再展示灰色项，直接给最常用的文件操作        if rec.status != .completed {
             Button("暂停") { model.pause(rec.id) }
                 .disabled(!rec.isActive)
             Button("继续") { model.resume(rec.id) }
@@ -357,8 +357,7 @@ final class RowClickNSView: NSView {
 struct DownloadRow: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.controlActiveState) private var controlActiveState
-    let rec: DownloadRecord
-    @State private var hovering = false
+    let rec: DownloadRecord    @State private var hovering = false
     /// 进度条是否可见：下载/暂停/出错始终可见；完成项仅在“本次会话刚完成”时显示 1 秒后淡出，
     /// 避免列表长期堆满绿色进度条。布局槽位固定保留，行高不跳。
     @State private var showProgressBar = true
@@ -597,8 +596,7 @@ struct DetailView: View {
             .foregroundStyle(.secondary)
         }
         .padding(14)
-        .qdCard()
-    }
+        .qdCard()    }
 
     private func infoLabel(_ title: String) -> some View {
         Text(title)
