@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -26,8 +26,8 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Build macOS app
-        run: ./Scripts/build.sh universal
+      - name: Build Intel macOS app
+        run: ./Scripts/build.sh release
 
       - name: Package app
         run: |
