@@ -126,16 +126,14 @@ struct MainView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // 删除选中的下载记录（放在最左侧，紧邻新建下载）
+            // 清理已完成的下载记录：与侧栏垃圾桶共用同一确认流程和清理逻辑
             Button {
-                if let id = model.selectedID {
-                    model.cancel(id)
-                }
+                showClearConfirm = true
             } label: {
-                Label("删除记录", systemImage: "trash")
+                Label("清理已完成", systemImage: "trash")
             }
-            .disabled(model.selectedID == nil)
-            .help("删除选中的下载记录（文件保留在下载目录）")
+            .disabled(!model.records.contains { $0.status == .completed })
+            .help("仅清理已完成的下载记录，不影响正在下载或其他未完成任务")
 
             QDDivider()
 
