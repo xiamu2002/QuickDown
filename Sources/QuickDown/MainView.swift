@@ -30,11 +30,12 @@ struct MainView: View {
                         .id(sel)
                         .transition(.opacity)
                 } else {
-                    VStack(spacing: 14) {
-                        EmptyStateDownloadIcon(tint: .secondary)
-                        Text("选择一个下载任务查看详情")
-                            .foregroundStyle(Color.primary.opacity(0.62))
-                    }
+                    EmptyStatePanel(
+                        title: "暂无详情",
+                        message: "选择一个下载任务查看详情",
+                        tint: Color.secondary.opacity(0.72),
+                        showsNewDownload: false
+                    )
                     .transition(.opacity)
                 }
             }
@@ -269,15 +270,15 @@ private struct EmptyStateDownloadIcon: View {
         ZStack {
             Circle()
                 .fill(tint.opacity(0.10))
-                .frame(width: 92, height: 92)
+                .frame(width: 76, height: 76)
             Circle()
                 .fill(tint.opacity(0.05))
-                .frame(width: 68, height: 68)
+                .frame(width: 58, height: 58)
             Image(systemName: "arrow.down.circle")
-                .font(.system(size: 36, weight: .light))
+                .font(.system(size: 30, weight: .light))
                 .foregroundStyle(tint)
         }
-        .frame(width: 92, height: 92)
+        .frame(width: 76, height: 76)
     }
 }
 
@@ -287,27 +288,53 @@ struct EmptyListView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(spacing: 16) {
-            EmptyStateDownloadIcon(tint: QDTheme.accent)
+        EmptyStatePanel(
+            title: "暂无下载任务",
+            message: "点击「新建下载」或从浏览器接管下载。",
+            tint: QDTheme.accent,
+            showsNewDownload: true
+        )
+        .environmentObject(model)
+    }
+}
 
-            VStack(spacing: 5) {
-                Text("暂无下载任务")
-                    .font(.headline)
-                    .foregroundStyle(Color.primary.opacity(0.72))
-                Text("点击「新建下载」或从浏览器接管下载。")
-                    .font(.callout)
-                    .foregroundStyle(Color.primary.opacity(0.48))
+/// 左右两栏共用同一空状态布局：图标、标题、说明文字、间距及按钮占位完全一致。
+private struct EmptyStatePanel: View {
+    @EnvironmentObject private var model: AppModel
+    let title: String
+    let message: String
+    let tint: Color
+    let showsNewDownload: Bool
+
+    var body: some View {
+        VStack(spacing: 18) {
+            EmptyStateDownloadIcon(tint: tint)
+
+            VStack(spacing: 6) {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.76))
+                Text(message)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(Color.primary.opacity(0.52))
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: 320)
 
-            Button {
-                model.showAddSheet = true
-            } label: {
-                Label("新建下载", systemImage: "plus")
+            if showsNewDownload {
+                Button {
+                    model.showAddSheet = true
+                } label: {
+                    Label("新建下载", systemImage: "plus")
+                }
+                .buttonStyle(QDPrimaryButtonStyle())
+                .keyboardShortcut("n", modifiers: .command)
+                .frame(height: 40)
+            } else {
+                Color.clear.frame(height: 40)
             }
-            .buttonStyle(QDPrimaryButtonStyle())
-            .keyboardShortcut("n", modifiers: .command)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
