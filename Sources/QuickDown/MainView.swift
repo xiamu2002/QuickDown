@@ -74,6 +74,11 @@ struct MainView: View {
 
     @Environment(\.openWindow) private var openWindowEnv
 
+    // 统一判断是否存在可清理的已完成下载记录，供两个清理入口共用。
+    private var hasClearableRecords: Bool {
+        model.records.contains(where: { $0.status == .completed })
+    }
+
     // MARK: 侧边栏
 
     private var sidebar: some View {
@@ -90,7 +95,9 @@ struct MainView: View {
                     .background(Capsule().fill(Color.primary.opacity(0.07)))
                 Spacer()
                 if !model.records.isEmpty {
-                    ClearListButton { showClearConfirm = true }
+                    ClearListButton(isEnabled: hasClearableRecords) {
+                        showClearConfirm = true
+                    }
                 }
             }
             .padding(.horizontal, 18)
@@ -133,7 +140,7 @@ struct MainView: View {
                 Label("清理已完成", systemImage: "trash")
             }
             // 只有存在已完成记录（可清理的下载历史）时才启用垃圾桶。
-            .disabled(!model.records.contains(where: { $0.status == .completed }))
+            .disabled(!hasClearableRecords)
             .help("仅清理已完成的下载记录；没有可清理记录时不可用")
 
             QDDivider()
@@ -228,6 +235,7 @@ struct MainView: View {
 
 /// 侧栏头部的小型垃圾桶按钮：悬停变红提示危险操作
 private struct ClearListButton: View {
+    let isEnabled: Bool
     var action: () -> Void
     @State private var hovering = false
 
@@ -235,15 +243,20 @@ private struct ClearListButton: View {
         Button(action: action) {
             Image(systemName: "trash")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(hovering ? Color.red : .secondary)
+                .foregroundStyle(
+                    isEnabled
+                        ? (hovering ? Color.red : Color.secondary)
+                        : Color.secondary.opacity(0.45)
+                )
                 .padding(4)
-                .background(Capsule().fill(Color.primary.opacity(hovering ? 0.08 : 0)))
+                .background(Capsule().fill(Color.primary.opacity(hovering && isEnabled ? 0.08 : 0)))
         }
         .buttonStyle(.plain)
-        .help("清空列表")
+        .disabled(!isEnabled)
+        .help(isEnabled ? "清理已完成的下载记录" : "没有可清理的已完成记录")
         .onHover { hover in
-            hovering = hover
-            if hover { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+            hovering = hover && isEnabled
+            if hover && isEnabled { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
         }
     }
 }
