@@ -132,7 +132,7 @@ struct MainView: View {
             } label: {
                 Label("清理已完成", systemImage: "trash")
             }
-            .disabled(!model.records.contains { $0.status == .completed })
+            // 保持工具栏按钮始终可用；没有已完成记录时，确认后清理逻辑自然不做任何修改。
             .help("仅清理已完成的下载记录，不影响正在下载或其他未完成任务")
 
             QDDivider()
