@@ -330,6 +330,7 @@ public final class DownloadManager: @unchecked Sendable {
         lock.lock()
         tasks.removeValue(forKey: id)
         let box = boxes[id]
+        let shouldAutoRemoveCompleted = settings.autoRemoveCompleted
         lock.unlock()
 
         switch outcome {
@@ -337,6 +338,12 @@ public final class DownloadManager: @unchecked Sendable {
             if let box {
                 let rec = box.record
                 onCompleted?(rec)
+                // 仅移除已完成任务的队列记录；不删除已下载文件。
+                if shouldAutoRemoveCompleted {
+                    lock.lock()
+                    boxes.removeValue(forKey: id)
+                    lock.unlock()
+                }
                 _ = path
             }
         case .cancelled:
