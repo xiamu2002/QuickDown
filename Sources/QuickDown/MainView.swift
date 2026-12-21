@@ -31,11 +31,14 @@ struct MainView: View {
                         .transition(.opacity)
                 } else {
                     EmptyStatePanel(
-                        title: "暂无详情",
+                        title: nil,
                         message: "选择一个下载任务查看详情",
                         tint: Color.secondary.opacity(0.72),
                         showsNewDownload: false
                     )
+                    // 左侧空状态位于列表标题栏下方的滚动区域，中心点比右侧低半个标题栏高度。
+                    // 将右侧整体下移，使两个下载图标中心及说明文字基线与左侧对齐。
+                    .offset(y: 36)
                     .transition(.opacity)
                 }
             }
@@ -301,7 +304,7 @@ struct EmptyListView: View {
 /// 左右两栏共用同一空状态布局：图标、标题、说明文字、间距及按钮占位完全一致。
 private struct EmptyStatePanel: View {
     @EnvironmentObject private var model: AppModel
-    let title: String
+    let title: String?
     let message: String
     let tint: Color
     let showsNewDownload: Bool
@@ -311,17 +314,22 @@ private struct EmptyStatePanel: View {
             EmptyStateDownloadIcon(tint: tint)
 
             VStack(spacing: 6) {
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.76))
+                if let title {
+                    Text(title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.primary.opacity(0.76))
+                } else {
+                    // 右侧不显示标题，但保留与左侧标题等高的空位，让说明文字保持同一基线。
+                    Color.clear.frame(height: 18)
+                }
                 Text(message)
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(Color.primary.opacity(0.52))
                     .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            .frame(maxWidth: 320)
+            .frame(maxWidth: 360)
 
             if showsNewDownload {
                 Button {
