@@ -100,7 +100,7 @@ struct MainView: View {
                 Button("清空", role: .destructive) { model.clearAll() }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将移除全部任务记录，进行中的任务会停止；不会删除已下载的文件。")
+                Text("仅移除已完成的下载记录；正在下载、排队、暂停或出错的任务都会保留，已下载的文件不会删除。")
             }
 
             ScrollView {
