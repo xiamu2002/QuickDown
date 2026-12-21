@@ -178,7 +178,8 @@ struct MainView: View {
 
     @ViewBuilder
     private func rowMenu(_ rec: DownloadRecord) -> some View {
-        // 已完成任务没有暂停/继续/重试可言，不再展示灰色项，直接给最常用的文件操作        if rec.status != .completed {
+        // 已完成任务没有暂停/继续/重试可言，不再展示灰色项，直接给最常用的文件操作
+        if rec.status != .completed {
             Button("暂停") { model.pause(rec.id) }
                 .disabled(!rec.isActive)
             Button("继续") { model.resume(rec.id) }
@@ -357,7 +358,8 @@ final class RowClickNSView: NSView {
 struct DownloadRow: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.controlActiveState) private var controlActiveState
-    let rec: DownloadRecord    @State private var hovering = false
+    let rec: DownloadRecord
+    @State private var hovering = false
     /// 进度条是否可见：下载/暂停/出错始终可见；完成项仅在“本次会话刚完成”时显示 1 秒后淡出，
     /// 避免列表长期堆满绿色进度条。布局槽位固定保留，行高不跳。
     @State private var showProgressBar = true
@@ -596,7 +598,8 @@ struct DetailView: View {
             .foregroundStyle(.secondary)
         }
         .padding(14)
-        .qdCard()    }
+        .qdCard()
+    }
 
     private func infoLabel(_ title: String) -> some View {
         Text(title)
