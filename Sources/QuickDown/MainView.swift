@@ -31,14 +31,13 @@ struct MainView: View {
                         .transition(.opacity)
                 } else {
                     EmptyStatePanel(
-                        title: nil,
                         message: "选择一个下载任务查看详情",
                         tint: Color.secondary.opacity(0.72),
                         showsNewDownload: false
                     )
-                    // 左侧空状态位于列表标题栏下方的滚动区域，中心点比右侧低半个标题栏高度。
-                    // 将右侧整体下移，使两个下载图标中心及说明文字基线与左侧对齐。
-                    .offset(y: 36)
+                    // 右侧详情面板从窗口顶部开始，左侧空状态从列表标题栏下方开始；
+                    // 向下补偿两者的垂直中心差，使图标和说明文字分别处于同一水平线。
+                    .offset(y: 52)
                     .transition(.opacity)
                 }
             }
@@ -292,7 +291,6 @@ struct EmptyListView: View {
 
     var body: some View {
         EmptyStatePanel(
-            title: "暂无下载任务",
             message: "点击「新建下载」或从浏览器接管下载。",
             tint: QDTheme.accent,
             showsNewDownload: true
@@ -304,7 +302,6 @@ struct EmptyListView: View {
 /// 左右两栏共用同一空状态布局：图标、标题、说明文字、间距及按钮占位完全一致。
 private struct EmptyStatePanel: View {
     @EnvironmentObject private var model: AppModel
-    let title: String?
     let message: String
     let tint: Color
     let showsNewDownload: Bool
@@ -313,23 +310,13 @@ private struct EmptyStatePanel: View {
         VStack(spacing: 18) {
             EmptyStateDownloadIcon(tint: tint)
 
-            VStack(spacing: 6) {
-                if let title {
-                    Text(title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.76))
-                } else {
-                    // 右侧不显示标题，但保留与左侧标题等高的空位，让说明文字保持同一基线。
-                    Color.clear.frame(height: 18)
-                }
-                Text(message)
+            Text(message)
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(Color.primary.opacity(0.52))
                     .multilineTextAlignment(.center)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-            }
-            .frame(maxWidth: 360)
+                .frame(maxWidth: 360)
 
             if showsNewDownload {
                 Button {
