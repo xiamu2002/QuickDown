@@ -148,7 +148,18 @@ struct GeneralSettingsView: View {
                 .padding(.bottom, 2)
             Toggle("下载完成后通知", isOn: $settings.notifyOnComplete)
             Toggle("下载完成后自动从队列中移除", isOn: $settings.autoRemoveCompleted)
-                .help("下载完成后自动移除列表记录，已下载的文件会保留")
+                .help("自动移除已完成的列表记录，已下载的文件会保留")
+            if settings.autoRemoveCompleted {
+                Picker("完成后移除时间", selection: $settings.autoRemoveDelaySeconds) {
+                    Text("立即").tag(0)
+                    Text("1 分钟后").tag(60)
+                    Text("5 分钟后").tag(300)
+                    Text("10 分钟后").tag(600)
+                    Text("30 分钟后").tag(1800)
+                    Text("1 小时后").tag(3600)
+                    Text("1 天后").tag(86400)
+                }
+            }
             Toggle("按分类保存到子文件夹", isOn: $settings.sortIntoCategories)
             Text("视频 / 音乐 / 压缩包 / 图片 / 应用程序 / 文档 / 代码 / 其他")
                 .font(.caption)
