@@ -184,7 +184,7 @@ let extensionIconSource: CGImage? = {
 let extIcons = root.appendingPathComponent("Extension").appendingPathComponent("icons")
 try? FileManager.default.createDirectory(at: extIcons, withIntermediateDirectories: true)
 for size in [16, 48, 128] {
-    let img = renderIcon(size: size)
+    let img = extensionIconSource.map { scaledImage(from: $0, size: size) } ?? renderIcon(size: size)
     writePNG(img, to: extIcons.appendingPathComponent("icon\(size).png"))
     print("扩展图标 icon\(size).png ✓")
 }
