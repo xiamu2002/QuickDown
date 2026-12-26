@@ -225,10 +225,13 @@ final class AppModel: ObservableObject {
     func resumeAll() { manager.resumeAll() }
     func removeCompleted() { manager.removeCompleted() }
 
-    /// 清空列表：停止并移除全部任务记录（不删除已下载的文件）
+    /// 清理列表：只移除已完成的下载记录，不影响正在下载或其他未完成任务。
     func clearAll() {
-        for id in records.map(\.id) { manager.cancel(id) }
-        selectedID = nil
+        manager.removeCompleted()
+        if let selectedID,
+           !manager.snapshot().contains(where: { $0.id == selectedID }) {
+            self.selectedID = nil
+        }
     }
 
     func revealInFinder(_ rec: DownloadRecord) {

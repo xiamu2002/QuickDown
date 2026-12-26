@@ -115,6 +115,8 @@ struct AboutSettingsView: View {
 struct GeneralSettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Binding var settings: AppSettings
+    @State private var delayUnit: Int = 60
+    @State private var delayAmount: Int = 0
     @State private var showDirPicker = false
 
     var body: some View {
@@ -147,6 +149,34 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 2)
             Toggle("下载完成后通知", isOn: $settings.notifyOnComplete)
+            Toggle("下载完成后自动从队列中移除", isOn: $settings.autoRemoveCompleted)
+                .help("自动移除已完成的列表记录，已下载的文件会保留")
+            if settings.autoRemoveCompleted {
+                HStack {
+                    Text("完成后移除时间")
+                    Spacer()
+                    TextField("时间", value: Binding(
+                        get: { delayAmount },
+                        set: { delayAmount = min(max(0, $0), 100000); settings.autoRemoveDelaySeconds = delayAmount * delayUnit }
+                    ), format: .number)
+                    .frame(width: 75)
+                    .multilineTextAlignment(.trailing)
+                    Picker("单位", selection: $delayUnit) {
+                        Text("分钟").tag(60)
+                        Text("天").tag(86400)
+                    }
+                    .labelsHidden()
+                    .frame(width: 85)
+                    .onChange(of: delayUnit) { newUnit in
+                        settings.autoRemoveDelaySeconds = delayAmount * newUnit
+                    }
+                }
+                .onAppear {
+                    let seconds = settings.autoRemoveDelaySeconds
+                    delayUnit = seconds > 0 && seconds % 86400 == 0 ? 86400 : 60
+                    delayAmount = seconds / delayUnit
+                }
+            }
             Toggle("按分类保存到子文件夹", isOn: $settings.sortIntoCategories)
             Text("视频 / 音乐 / 压缩包 / 图片 / 应用程序 / 文档 / 代码 / 其他")
                 .font(.caption)

@@ -30,13 +30,11 @@ struct MainView: View {
                         .id(sel)
                         .transition(.opacity)
                 } else {
-                    VStack(spacing: 14) {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.system(size: 56))
-                            .foregroundStyle(.secondary)
-                        Text("选择一个下载任务查看详情")
-                            .foregroundStyle(.secondary)
-                    }
+                    EmptyStatePanel(
+                        message: "选择一个下载任务查看详情",
+                        tint: Color.secondary.opacity(0.72),
+                        showsNewDownload: false
+                    )
                     .transition(.opacity)
                 }
             }
@@ -74,6 +72,11 @@ struct MainView: View {
 
     @Environment(\.openWindow) private var openWindowEnv
 
+    // 统一判断是否存在可清理的已完成下载记录，供两个清理入口共用。
+    private var hasClearableRecords: Bool {
+        model.records.contains(where: { $0.status == .completed })
+    }
+
     // MARK: 侧边栏
 
     private var sidebar: some View {
@@ -90,7 +93,9 @@ struct MainView: View {
                     .background(Capsule().fill(Color.primary.opacity(0.07)))
                 Spacer()
                 if !model.records.isEmpty {
-                    ClearListButton { showClearConfirm = true }
+                    ClearListButton(isEnabled: hasClearableRecords) {
+                        showClearConfirm = true
+                    }
                 }
             }
             .padding(.horizontal, 18)
@@ -100,7 +105,7 @@ struct MainView: View {
                 Button("清空", role: .destructive) { model.clearAll() }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将移除全部任务记录，进行中的任务会停止；不会删除已下载的文件。")
+                Text("仅移除已完成的下载记录；正在下载、排队、暂停或出错的任务都会保留，已下载的文件不会删除。")
             }
 
             ScrollView {
@@ -112,30 +117,31 @@ struct MainView: View {
                 }
                 .padding(.bottom, 10)
             }
-            .overlay {
-                if model.records.isEmpty {
-                    EmptyListView()
-                }
-            }
         }
         .frame(width: 430)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        // 空状态覆盖整个左侧面板，而不是仅覆盖标题栏下方的滚动区域。
+        // 这样左右两侧的 EmptyStatePanel 都以同一窗口内容区中心为基准。
+        .overlay {
+            if model.records.isEmpty {
+                EmptyListView()
+            }
+        }
     }
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // 删除选中的下载记录（放在最左侧，紧邻新建下载）
+            // 清理已完成的下载记录：与侧栏垃圾桶共用同一确认流程和清理逻辑
             Button {
-                if let id = model.selectedID {
-                    model.cancel(id)
-                }
+                showClearConfirm = true
             } label: {
-                Label("删除记录", systemImage: "trash")
+                Label("清理已完成", systemImage: "trash")
             }
-            .disabled(model.selectedID == nil)
-            .help("删除选中的下载记录（文件保留在下载目录）")
+            // 只有存在已完成记录（可清理的下载历史）时才启用垃圾桶。
+            .disabled(!hasClearableRecords)
+            .help("仅清理已完成的下载记录；没有可清理记录时不可用")
 
             QDDivider()
 
@@ -229,6 +235,7 @@ struct MainView: View {
 
 /// 侧栏头部的小型垃圾桶按钮：悬停变红提示危险操作
 private struct ClearListButton: View {
+    let isEnabled: Bool
     var action: () -> Void
     @State private var hovering = false
 
@@ -236,16 +243,43 @@ private struct ClearListButton: View {
         Button(action: action) {
             Image(systemName: "trash")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(hovering ? Color.red : .secondary)
+                .foregroundStyle(
+                    isEnabled
+                        ? (hovering ? Color.red : Color.secondary)
+                        : Color.secondary.opacity(0.45)
+                )
                 .padding(4)
-                .background(Capsule().fill(Color.primary.opacity(hovering ? 0.08 : 0)))
+                .background(Capsule().fill(Color.primary.opacity(hovering && isEnabled ? 0.08 : 0)))
         }
         .buttonStyle(.plain)
-        .help("清空列表")
+        .disabled(!isEnabled)
+        .help(isEnabled ? "清理已完成的下载记录" : "没有可清理的已完成记录")
         .onHover { hover in
-            hovering = hover
-            if hover { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+            hovering = hover && isEnabled
+            if hover && isEnabled { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
         }
+    }
+}
+
+// MARK: - 空状态图标
+
+/// 左侧列表与右侧详情共用同一尺寸与构图，避免空状态图标大小、位置不一致。
+private struct EmptyStateDownloadIcon: View {
+    let tint: Color
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(tint.opacity(0.10))
+                .frame(width: 76, height: 76)
+            Circle()
+                .fill(tint.opacity(0.05))
+                .frame(width: 58, height: 58)
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(tint)
+        }
+        .frame(width: 76, height: 76)
     }
 }
 
@@ -255,36 +289,46 @@ struct EmptyListView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(QDTheme.accent.opacity(0.10))
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .fill(QDTheme.accent.opacity(0.05))
-                    .frame(width: 68, height: 68)
-                Image(systemName: "arrow.down.circle")
-                    .font(.system(size: 36, weight: .light))
-                    .foregroundStyle(QDTheme.accentGradient)
-            }
+        EmptyStatePanel(
+            message: "点击「新建下载」或从浏览器接管下载。",
+            tint: QDTheme.accent,
+            showsNewDownload: true
+        )
+        .environmentObject(model)
+    }
+}
 
-            VStack(spacing: 5) {
-                Text("暂无下载任务")
-                    .font(.headline)
-                Text("点击「新建下载」开始，\n或在浏览器中点击下载链接，速下会自动接管。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+/// 左右两栏共用同一空状态布局：图标、标题、说明文字、间距及按钮占位完全一致。
+private struct EmptyStatePanel: View {
+    @EnvironmentObject private var model: AppModel
+    let message: String
+    let tint: Color
+    let showsNewDownload: Bool
+
+    var body: some View {
+        VStack(spacing: 18) {
+            EmptyStateDownloadIcon(tint: tint)
+
+            Text(message)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(Color.primary.opacity(0.52))
                     .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-            }
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: 360)
 
-            Button {
-                model.showAddSheet = true
-            } label: {
-                Label("新建下载", systemImage: "plus")
+            if showsNewDownload {
+                Button {
+                    model.showAddSheet = true
+                } label: {
+                    Label("新建下载", systemImage: "plus")
+                }
+                .buttonStyle(QDPrimaryButtonStyle())
+                .keyboardShortcut("n", modifiers: .command)
+                .frame(height: 40)
+            } else {
+                Color.clear.frame(height: 40)
             }
-            .buttonStyle(QDPrimaryButtonStyle())
-            .keyboardShortcut("n", modifiers: .command)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
