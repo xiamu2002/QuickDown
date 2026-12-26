@@ -1,4 +1,4 @@
-name: Build QuickDown.app
+name: Build QuickDown.app and Chrome extension
 
 on:
   push:
@@ -29,10 +29,45 @@ jobs:
       - name: Build Intel macOS app
         run: ./Scripts/build.sh release
 
+      - name: Validate generated Chrome extension icons
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          root = "Extension"
+          manifest = json.load(open(os.path.join(root, "manifest.json"), encoding="utf-8"))
+          icons = manifest["action"]["default_icon"]
+          for size in ("16", "48", "128"):
+              path = os.path.join(root, icons[size])
+              if not os.path.isfile(path):
+                  raise SystemExit(f"Missing extension icon: {path}")
+              result = subprocess.check_output(["sips", "-g", "pixelWidth", "-g", "pixelHeight", path], text=True)
+              print(result)
+              if f"pixelWidth: {size}" not in result or f"pixelHeight: {size}" not in result:
+                  raise SystemExit(f"Incorrect dimensions for {path}")
+          print("Chrome extension manifest and all icon files validated.")
+          PY
+
+      - name: Package Chrome extension
+        run: |
+          rm -f QuickDown-Chrome-Extension.zip
+          cd Extension
+          zip -qr ../QuickDown-Chrome-Extension.zip .
+          cd ..
+          unzip -l QuickDown-Chrome-Extension.zip
+          shasum -a 256 QuickDown-Chrome-Extension.zip
+
       - name: Package app
         run: |
           ditto -c -k --sequesterRsrc --keepParent dist/QuickDown.app QuickDown-macOS.zip
           shasum -a 256 QuickDown-macOS.zip
+
+      - name: Upload Chrome extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickDown-Chrome-Extension
+          path: QuickDown-Chrome-Extension.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v4
