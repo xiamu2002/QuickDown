@@ -13,6 +13,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var launchAtLogin: Bool
     public var notifyOnComplete: Bool
     public var autoRemoveCompleted: Bool // 下载完成后自动从队列移除记录
+    public var autoRemoveDelaySeconds: Int // 完成后等待秒数，0 为立即移除
     public var serverPort: UInt16
     public var speedLimitBps: Int64     // 0 = 不限速
     public var popWindowOnCapture: Bool // 扩展接管下载时弹出主窗口
@@ -37,6 +38,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         launchAtLogin: Bool = false,
         notifyOnComplete: Bool = true,
         autoRemoveCompleted: Bool = false,
+        autoRemoveDelaySeconds: Int = 0,
         serverPort: UInt16 = 10007,
         speedLimitBps: Int64 = 0,
         popWindowOnCapture: Bool = true,
@@ -58,6 +60,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         self.launchAtLogin = launchAtLogin
         self.notifyOnComplete = notifyOnComplete
         self.autoRemoveCompleted = autoRemoveCompleted
+        self.autoRemoveDelaySeconds = autoRemoveDelaySeconds
         self.serverPort = serverPort
         self.speedLimitBps = speedLimitBps
         self.popWindowOnCapture = popWindowOnCapture
@@ -83,6 +86,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         notifyOnComplete = try c.decodeIfPresent(Bool.self, forKey: .notifyOnComplete) ?? true
         autoRemoveCompleted = try c.decodeIfPresent(Bool.self, forKey: .autoRemoveCompleted) ?? false
+        autoRemoveDelaySeconds = max(0, try c.decodeIfPresent(Int.self, forKey: .autoRemoveDelaySeconds) ?? 0)
         serverPort = try c.decodeIfPresent(UInt16.self, forKey: .serverPort) ?? 10007
         speedLimitBps = try c.decodeIfPresent(Int64.self, forKey: .speedLimitBps) ?? 0
         popWindowOnCapture = try c.decodeIfPresent(Bool.self, forKey: .popWindowOnCapture) ?? true
