@@ -163,7 +163,6 @@ struct GeneralSettingsView: View {
                     .multilineTextAlignment(.trailing)
                     Picker("单位", selection: $delayUnit) {
                         Text("分钟").tag(60)
-                        Text("小时").tag(3600)
                         Text("天").tag(86400)
                     }
                     .labelsHidden()
@@ -174,7 +173,7 @@ struct GeneralSettingsView: View {
                 }
                 .onAppear {
                     let seconds = settings.autoRemoveDelaySeconds
-                    delayUnit = seconds > 0 && seconds % 86400 == 0 ? 86400 : (seconds > 0 && seconds % 3600 == 0 ? 3600 : 60)
+                    delayUnit = seconds > 0 && seconds % 86400 == 0 ? 86400 : 60
                     delayAmount = seconds / delayUnit
                 }
             }
