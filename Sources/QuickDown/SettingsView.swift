@@ -115,6 +115,8 @@ struct AboutSettingsView: View {
 struct GeneralSettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Binding var settings: AppSettings
+    @State private var delayUnit: Int = 60
+    @State private var delayAmount: Int = 0
     @State private var showDirPicker = false
 
     var body: some View {
@@ -150,14 +152,30 @@ struct GeneralSettingsView: View {
             Toggle("下载完成后自动从队列中移除", isOn: $settings.autoRemoveCompleted)
                 .help("自动移除已完成的列表记录，已下载的文件会保留")
             if settings.autoRemoveCompleted {
-                Picker("完成后移除时间", selection: $settings.autoRemoveDelaySeconds) {
-                    Text("立即").tag(0)
-                    Text("1 分钟后").tag(60)
-                    Text("5 分钟后").tag(300)
-                    Text("10 分钟后").tag(600)
-                    Text("30 分钟后").tag(1800)
-                    Text("1 小时后").tag(3600)
-                    Text("1 天后").tag(86400)
+                HStack {
+                    Text("完成后移除时间")
+                    Spacer()
+                    TextField("时间", value: Binding(
+                        get: { delayAmount },
+                        set: { delayAmount = min(max(0, $0), 100000); settings.autoRemoveDelaySeconds = delayAmount * delayUnit }
+                    ), format: .number)
+                    .frame(width: 75)
+                    .multilineTextAlignment(.trailing)
+                    Picker("单位", selection: $delayUnit) {
+                        Text("分钟").tag(60)
+                        Text("小时").tag(3600)
+                        Text("天").tag(86400)
+                    }
+                    .labelsHidden()
+                    .frame(width: 85)
+                    .onChange(of: delayUnit) { newUnit in
+                        settings.autoRemoveDelaySeconds = delayAmount * newUnit
+                    }
+                }
+                .onAppear {
+                    let seconds = settings.autoRemoveDelaySeconds
+                    delayUnit = seconds > 0 && seconds % 86400 == 0 ? 86400 : (seconds > 0 && seconds % 3600 == 0 ? 3600 : 60)
+                    delayAmount = seconds / delayUnit
                 }
             }
             Toggle("按分类保存到子文件夹", isOn: $settings.sortIntoCategories)
