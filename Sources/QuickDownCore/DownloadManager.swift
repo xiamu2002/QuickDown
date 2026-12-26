@@ -32,6 +32,7 @@ public final class DownloadManager: @unchecked Sendable {
             guard let self else { return }
             // 静默优化：仅在有活动下载时周期保存进度（供断点恢复）；
             // 空闲时的状态变化已在各操作中即时保存，无需定时写盘
+            self.removeExpiredCompleted()
             self.lock.lock()
             let hasActive = !self.tasks.isEmpty
             self.lock.unlock()
@@ -49,6 +50,7 @@ public final class DownloadManager: @unchecked Sendable {
         limiter.limitBps = s.speedLimitBps
         lock.unlock()
         SettingsStore.shared.update { $0 = s }
+        removeExpiredCompleted()
         startNext()
     }
 
@@ -286,6 +288,29 @@ public final class DownloadManager: @unchecked Sendable {
         notify()
     }
 
+    /// 仅清理已完成且达到等待时间的记录，不删除磁盘文件。
+    private func removeExpiredCompleted() {
+        lock.lock()
+        guard settings.autoRemoveCompleted else {
+            lock.unlock()
+            return
+        }
+        let delay = max(0, settings.autoRemoveDelaySeconds)
+        let now = Date()
+        let ids = boxes.compactMap { id, box -> UUID? in
+            guard box.record.status == .completed else { return nil }
+            if delay == 0 { return id }
+            guard let completedAt = box.record.completedAt else { return nil }
+            return now.timeIntervalSince(completedAt) >= Double(delay) ? id : nil
+        }
+        for id in ids { boxes.removeValue(forKey: id) }
+        lock.unlock()
+        if !ids.isEmpty {
+            persist()
+            notify()
+        }
+    }
+
     // MARK: - 调度
 
     private func startNext() {
@@ -330,7 +355,7 @@ public final class DownloadManager: @unchecked Sendable {
         lock.lock()
         tasks.removeValue(forKey: id)
         let box = boxes[id]
-        let shouldAutoRemoveCompleted = settings.autoRemoveCompleted
+        let shouldAutoRemoveCompleted = settings.autoRemoveCompleted && settings.autoRemoveDelaySeconds <= 0
         lock.unlock()
 
         switch outcome {
