@@ -12,7 +12,6 @@ struct QuickDownApp: App {
         Window("速下下载管理器", id: "main") {
             MainView()
                 .environmentObject(model)
-                .frame(minWidth: 820, minHeight: 520)
         }
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
