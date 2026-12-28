@@ -55,6 +55,13 @@ struct MainView: View {
             minHeight: model.records.isEmpty ? 360 : 520,
             maxHeight: .infinity
         )
+        .background(
+            WindowSizeSync(
+                isEmpty: model.records.isEmpty,
+                hasSelection: !model.records.isEmpty && model.selectedID != nil
+            )
+            .frame(width: 0, height: 0)
+        )
         .navigationTitle("速下下载管理器")
         .toolbar { toolbarContent }
         .safeAreaInset(edge: .bottom) { StatusBarView() }
