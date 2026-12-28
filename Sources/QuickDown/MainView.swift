@@ -425,21 +425,23 @@ struct DownloadRow: View {
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
                     sizeText
-                }
-
-                // 任务附加信息直接显示在每条任务下方，不再依赖右侧详情页。
-                HStack(spacing: 6) {
+                    Text("·")
+                        .foregroundStyle(.tertiary)
                     Text(rec.isSingle ? "单连接" : "\(rec.segments.count) 段")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: true, vertical: false)
                     if let completedAt = rec.completedAt {
                         Text("·")
-                        Text("完成时间：\(Format.date(completedAt))")
+                            .foregroundStyle(.tertiary)
+                        Text("完成 \(Format.date(completedAt))")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
                             .lineLimit(1)
                             .truncationMode(.tail)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    Spacer(minLength: 0)
                 }
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
             }
         }
         .padding(.horizontal, 14)
