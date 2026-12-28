@@ -14,14 +14,16 @@ struct WindowSizeSync: NSViewRepresentable {
         let view = WindowSizeProbe()
         view.onWindowChange = { window in
             context.coordinator.window = window
-            context.coordinator.apply(isEmpty: isEmpty, hasSelection: hasSelection, force: true)
+            context.coordinator.apply(
+                isEmpty: context.coordinator.isEmpty ?? isEmpty,
+                hasSelection: context.coordinator.hasSelection ?? hasSelection,
+                force: true
+            )
         }
         return view
     }
 
     func updateNSView(_ nsView: WindowSizeProbe, context: Context) {
-        context.coordinator.isEmpty = isEmpty
-        context.coordinator.hasSelection = hasSelection
         context.coordinator.apply(isEmpty: isEmpty, hasSelection: hasSelection, force: false)
     }
 
@@ -31,20 +33,23 @@ struct WindowSizeSync: NSViewRepresentable {
         var hasSelection: Bool?
 
         func apply(isEmpty: Bool, hasSelection: Bool, force: Bool) {
+            let previousIsEmpty = self.isEmpty
+            let previousHasSelection = self.hasSelection
+            self.isEmpty = isEmpty
+            self.hasSelection = hasSelection
+
             guard let window else { return }
             let minSize = isEmpty ? NSSize(width: 430, height: 360)
                                   : NSSize(width: 820, height: 520)
             window.minSize = minSize
 
-            let enteredDetail = hasSelection && (force || self.hasSelection != true || self.isEmpty == true)
+            let enteredDetail = hasSelection && (force || previousHasSelection != true || previousIsEmpty == true)
             if enteredDetail {
                 let current = window.contentView?.bounds.size ?? window.contentLayoutRect.size
                 window.setContentSize(NSSize(width: max(820, current.width),
                                              height: max(520, current.height)))
             }
 
-            self.isEmpty = isEmpty
-            self.hasSelection = hasSelection
         }
     }
 }
