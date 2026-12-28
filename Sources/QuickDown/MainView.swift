@@ -16,33 +16,45 @@ struct MainView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
+        Group {
+            if model.records.isEmpty {
+                // 空状态独占整个窗口内容区；没有任务时不保留右侧详情栏或固定宽度侧栏。
+                EmptyListView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack(spacing: 0) {
+                    sidebar
 
-            // 侧栏与内容区分层：分割线 + 深色下内容区更暗，结构明确
-            QDDivider(vertical: true)
+                    QDDivider(vertical: true)
 
-            // 右侧详情：内容在内部切换，面板本身保持稳定；切换时轻淡入，避免生硬跳变
-            ZStack {
-                if let sel = model.selectedID,
-                   let rec = model.records.first(where: { $0.id == sel }) {
-                    DetailView(rec: rec)
-                        .id(sel)
-                        .transition(.opacity)
-                } else {
-                    EmptyStatePanel(
-                        message: "选择一个下载任务查看详情",
-                        tint: Color.secondary.opacity(0.72),
-                        showsNewDownload: false
-                    )
-                    .transition(.opacity)
+                    if let sel = model.selectedID,
+                       let rec = model.records.first(where: { $0.id == sel }) {
+                        DetailView(rec: rec)
+                            .id(sel)
+                            .transition(.opacity)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(detailBackground)
+                    } else {
+                        // 有任务但尚未选中时，仍保留现有详情区域布局。
+                        EmptyStatePanel(
+                            message: "选择一个下载任务查看详情",
+                            tint: Color.secondary.opacity(0.72),
+                            showsNewDownload: false
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(detailBackground)
+                    }
                 }
+                .animation(.easeInOut(duration: 0.16), value: model.selectedID)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(detailBackground)
-            .animation(.easeInOut(duration: 0.16), value: model.selectedID)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 空状态允许缩至较小尺寸；有任务并显示详情时恢复原有布局所需尺寸。
+        .frame(
+            minWidth: model.records.isEmpty ? 430 : 820,
+            minHeight: model.records.isEmpty ? 360 : 520,
+            maxWidth: .infinity,
+            maxHeight: .infinity
+        )
         .navigationTitle("速下下载管理器")
         .toolbar { toolbarContent }
         .safeAreaInset(edge: .bottom) { StatusBarView() }
