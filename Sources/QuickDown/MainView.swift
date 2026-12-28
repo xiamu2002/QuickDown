@@ -8,59 +8,22 @@ struct MainView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var showClearConfirm = false
 
-    /// 内容区背景：深色模式比侧栏更暗一档形成层次；
-    /// 浅色模式 underPageBackground 是中灰、过重，改用与侧栏一致的窗口底色
-    private var detailBackground: Color {
-        scheme == .dark ? Color(nsColor: .underPageBackgroundColor)
-                        : Color(nsColor: .windowBackgroundColor)
-    }
-
     var body: some View {
         Group {
             if model.records.isEmpty {
-                // 空状态独占整个窗口内容区；没有任务时不保留右侧详情栏或固定宽度侧栏。
                 EmptyListView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                HStack(spacing: 0) {
-                    sidebar
-
-                    QDDivider(vertical: true)
-
-                    if let sel = model.selectedID,
-                       let rec = model.records.first(where: { $0.id == sel }) {
-                        DetailView(rec: rec)
-                            .id(sel)
-                            .transition(.opacity)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(detailBackground)
-                    } else {
-                        // 有任务但尚未选中时，仍保留现有详情区域布局。
-                        EmptyStatePanel(
-                            message: "选择一个下载任务查看详情",
-                            tint: Color.secondary.opacity(0.72),
-                            showsNewDownload: false
-                        )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(detailBackground)
-                    }
-                }
-                .animation(.easeInOut(duration: 0.16), value: model.selectedID)
+                sidebar
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // 空状态允许缩至较小尺寸；有任务并显示详情时恢复原有布局所需尺寸。
+        // 单栏任务列表保持自由调整窗口尺寸，不再因选中任务而切换双栏最小尺寸。
         .frame(
-            minWidth: model.records.isEmpty ? 430 : 820,
+            minWidth: 430,
             maxWidth: .infinity,
-            minHeight: model.records.isEmpty ? 360 : 520,
+            minHeight: 360,
             maxHeight: .infinity
-        )
-        .background(
-            WindowSizeSync(
-                isEmpty: model.records.isEmpty,
-                hasSelection: !model.records.isEmpty && model.selectedID != nil
-            )
-            .frame(width: 0, height: 0)
         )
         .navigationTitle("速下下载管理器")
         .toolbar { toolbarContent }
@@ -137,7 +100,7 @@ struct MainView: View {
                 .padding(.bottom, 10)
             }
         }
-        .frame(width: 430)
+        .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         // 空状态覆盖整个左侧面板，而不是仅覆盖标题栏下方的滚动区域。
@@ -463,6 +426,20 @@ struct DownloadRow: View {
                     Spacer(minLength: 4)
                     sizeText
                 }
+
+                // 任务附加信息直接显示在每条任务下方，不再依赖右侧详情页。
+                HStack(spacing: 6) {
+                    Text(rec.isSingle ? "单连接" : "\(rec.segments.count) 段")
+                    if let completedAt = rec.completedAt {
+                        Text("·")
+                        Text("完成时间：\(Format.date(completedAt))")
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
             }
         }
         .padding(.horizontal, 14)
