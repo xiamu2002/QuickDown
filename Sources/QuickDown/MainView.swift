@@ -51,8 +51,8 @@ struct MainView: View {
         // 空状态允许缩至较小尺寸；有任务并显示详情时恢复原有布局所需尺寸。
         .frame(
             minWidth: model.records.isEmpty ? 430 : 820,
-            minHeight: model.records.isEmpty ? 360 : 520,
             maxWidth: .infinity,
+            minHeight: model.records.isEmpty ? 360 : 520,
             maxHeight: .infinity
         )
         .navigationTitle("速下下载管理器")
