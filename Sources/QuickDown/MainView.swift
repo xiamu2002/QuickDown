@@ -6,9 +6,11 @@ import QuickDownCore
 struct MainView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.controlActiveState) private var controlActiveState
     @State private var showClearConfirm = false
     @State private var selectedIDs: Set<UUID> = []
     @State private var knownRecordIDs: Set<UUID> = []
+    @State private var knownCompletedIDs: Set<UUID> = []
 
     var body: some View {
         Group {
@@ -41,6 +43,24 @@ struct MainView: View {
             }
             knownRecordIDs = currentIDs
         }
+        // 窗口失去激活状态（点击窗口外或切换到其他应用）时，清除任务选择焦点。
+        .onChange(of: controlActiveState) { newState in
+            if newState != .active {
+                selectedIDs.removeAll()
+                model.selectedID = nil
+            }
+        }
+        // 某个已选任务下载完成时，整组选择自动失焦，避免完成任务继续保持高亮。
+        .onChange(of: model.records.filter { $0.status == .completed }.map(\.id)) { completedIDs in
+            let currentCompletedIDs = Set(completedIDs)
+            let newlyCompletedIDs = currentCompletedIDs.subtracting(knownCompletedIDs)
+            if !newlyCompletedIDs.isEmpty,
+               !selectedIDs.isDisjoint(with: newlyCompletedIDs) || newlyCompletedIDs.contains(where: { $0 == model.selectedID }) {
+                selectedIDs.removeAll()
+                model.selectedID = nil
+            }
+            knownCompletedIDs = currentCompletedIDs
+        }
         .safeAreaInset(edge: .bottom) { StatusBarView() }
         .sheet(isPresented: $model.showAddSheet) {
             AddURLSheet()
@@ -54,6 +74,8 @@ struct MainView: View {
         }
         // 初始化菜单栏状态项（左键打开主界面 / 右键菜单），并捕获 openWindow 能力
         .onAppear {
+            knownRecordIDs = Set(model.records.map(\.id))
+            knownCompletedIDs = Set(model.records.filter { $0.status == .completed }.map(\.id))
             StatusItemController.shared.setup(model: model)
             let action = openWindowEnv
             StatusItemController.shared.setOpenWindow {
@@ -395,6 +417,15 @@ struct DownloadRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
+                    HStack(spacing: 4) {
+                        StatusDot(color: statusColor, size: 6)
+                        Text(rowStatusText)
+                            .font(.caption)
+                            .foregroundStyle(statusColor)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                     CategoryTag(category: rec.category)
                 }
 
@@ -405,13 +436,6 @@ struct DownloadRow: View {
                     .animation(.easeInOut(duration: 0.35), value: showProgressBar)
 
                 HStack(spacing: 5) {
-                    StatusDot(color: statusColor, size: 6)
-                    Text(Format.statusText(rec, speed: model.speeds[rec.id]))
-                        .font(.caption)
-                        .foregroundStyle(statusColor)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
                     sizeText
                     Text("·")
                         .foregroundStyle(.tertiary)
@@ -508,6 +532,13 @@ struct DownloadRow: View {
         default:
             return QDTheme.accentGradient
         }
+    }
+
+    private var rowStatusText: String {
+        if rec.status == .completed && !completedFileExists {
+            return "重新下载"
+        }
+        return Format.statusText(rec, speed: model.speeds[rec.id])
     }
 
     private var sizeText: some View {
