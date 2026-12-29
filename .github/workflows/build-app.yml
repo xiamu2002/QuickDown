@@ -37,7 +37,7 @@ jobs:
             dist/QuickDown.app/Contents/MacOS/QuickDown \
             dist/QuickDown.app/Contents/MacOS/QuickDownBridge; do
             test -s "$binary"
-            lipo -verify_arch x86_64 arm64 "$binary"
+            lipo "$binary" -verify_arch x86_64 arm64
             lipo -info "$binary"
             vtool -show-build "$binary"
           done
