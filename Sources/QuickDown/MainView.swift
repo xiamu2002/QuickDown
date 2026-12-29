@@ -22,7 +22,7 @@ struct MainView: View {
         .frame(
             minWidth: 430,
             maxWidth: .infinity,
-            minHeight: 360,
+            minHeight: 260,
             maxHeight: .infinity
         )
         .navigationTitle("速下下载管理器")
@@ -99,9 +99,14 @@ struct MainView: View {
             Button {
                 showClearConfirm = true
             } label: {
-                Label("清理已完成", systemImage: "trash")
+                Label {
+                    Text("清理已完成")
+                } icon: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(hasClearableRecords ? QDTheme.accent : Color.secondary.opacity(0.55))
+                }
             }
-            // 只有存在已完成记录（可清理的下载历史）时才启用垃圾桶。
+            // 仅由可清理的已完成记录决定状态，不依赖任务选中或鼠标悬停。
             .disabled(!hasClearableRecords)
             .help("仅清理已完成的下载记录；没有可清理记录时不可用")
 
