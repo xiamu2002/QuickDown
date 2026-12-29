@@ -417,15 +417,7 @@ struct DownloadRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
-                    HStack(spacing: 4) {
-                        StatusDot(color: statusColor, size: 6)
-                        Text(rowStatusText)
-                            .font(.caption)
-                            .foregroundStyle(statusColor)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+                    rowActionButton
                     CategoryTag(category: rec.category)
                 }
 
@@ -436,6 +428,13 @@ struct DownloadRow: View {
                     .animation(.easeInOut(duration: 0.35), value: showProgressBar)
 
                 HStack(spacing: 5) {
+                    StatusDot(color: statusColor, size: 6)
+                    Text(Format.statusText(rec, speed: model.speeds[rec.id]))
+                        .font(.caption)
+                        .foregroundStyle(statusColor)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 4)
                     sizeText
                     Text("·")
                         .foregroundStyle(.tertiary)
@@ -456,7 +455,6 @@ struct DownloadRow: View {
                 }
             }
 
-            rowActionButton
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -534,12 +532,6 @@ struct DownloadRow: View {
         }
     }
 
-    private var rowStatusText: String {
-        if rec.status == .completed && !completedFileExists {
-            return "重新下载"
-        }
-        return Format.statusText(rec, speed: model.speeds[rec.id])
-    }
 
     private var sizeText: some View {
         let shownSize = rec.totalSize > 0 ? rec.totalSize : rec.downloadedSize
