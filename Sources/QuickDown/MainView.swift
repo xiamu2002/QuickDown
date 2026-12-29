@@ -6,47 +6,61 @@ import QuickDownCore
 struct MainView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var appearsActive
     @State private var showClearConfirm = false
-
-    /// 内容区背景：深色模式比侧栏更暗一档形成层次；
-    /// 浅色模式 underPageBackground 是中灰、过重，改用与侧栏一致的窗口底色
-    private var detailBackground: Color {
-        scheme == .dark ? Color(nsColor: .underPageBackgroundColor)
-                        : Color(nsColor: .windowBackgroundColor)
-    }
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var knownRecordIDs: Set<UUID> = []
+    @State private var knownCompletedIDs: Set<UUID> = []
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-
-            // 侧栏与内容区分层：分割线 + 深色下内容区更暗，结构明确
-            QDDivider(vertical: true)
-
-            // 右侧详情：内容在内部切换，面板本身保持稳定；切换时轻淡入，避免生硬跳变
-            ZStack {
-                if let sel = model.selectedID,
-                   let rec = model.records.first(where: { $0.id == sel }) {
-                    DetailView(rec: rec)
-                        .id(sel)
-                        .transition(.opacity)
-                } else {
-                    VStack(spacing: 14) {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.system(size: 56))
-                            .foregroundStyle(.secondary)
-                        Text("选择一个下载任务查看详情")
-                            .foregroundStyle(.secondary)
-                    }
-                    .transition(.opacity)
-                }
+        Group {
+            if model.records.isEmpty {
+                EmptyListView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                sidebar
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(detailBackground)
-            .animation(.easeInOut(duration: 0.16), value: model.selectedID)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 单栏任务列表保持自由调整窗口尺寸，不再因选中任务而切换双栏最小尺寸。
+        .frame(
+            minWidth: 430,
+            maxWidth: .infinity,
+            minHeight: 200,
+            maxHeight: .infinity
+        )
         .navigationTitle("速下下载管理器")
         .toolbar { toolbarContent }
+        // 新任务进入列表时自动聚焦并选中该任务；不改变用户已有的多选操作。
+        .onReceive(NotificationCenter.default.publisher(for: .quickdownSelectionChanged)) { note in
+            if let ids = note.object as? Set<UUID> { selectedIDs = ids }
+        }
+        .onChange(of: model.records.map(\.id)) { newIDs in
+            let currentIDs = Set(newIDs)
+            if let newID = newIDs.first(where: { !knownRecordIDs.contains($0) }) {
+                selectedIDs = [newID]
+                model.selectedID = newID
+            }
+            knownRecordIDs = currentIDs
+        }
+        // 窗口失去激活状态（点击窗口外或切换到其他应用）时，清除任务选择焦点。
+        .onChange(of: appearsActive) { isActive in
+            if !isActive {
+                selectedIDs.removeAll()
+                model.selectedID = nil
+            }
+        }
+        // 某个已选任务下载完成时，整组选择自动失焦，避免完成任务继续保持高亮。
+        .onChange(of: model.records.filter { $0.status == .completed }.map(\.id)) { completedIDs in
+            let currentCompletedIDs = Set(completedIDs)
+            let newlyCompletedIDs = currentCompletedIDs.subtracting(knownCompletedIDs)
+            if !newlyCompletedIDs.isEmpty,
+               !selectedIDs.isDisjoint(with: newlyCompletedIDs) || newlyCompletedIDs.contains(where: { $0 == model.selectedID }) {
+                selectedIDs.removeAll()
+                model.selectedID = nil
+            }
+            knownCompletedIDs = currentCompletedIDs
+        }
         .safeAreaInset(edge: .bottom) { StatusBarView() }
         .sheet(isPresented: $model.showAddSheet) {
             AddURLSheet()
@@ -60,6 +74,8 @@ struct MainView: View {
         }
         // 初始化菜单栏状态项（左键打开主界面 / 右键菜单），并捕获 openWindow 能力
         .onAppear {
+            knownRecordIDs = Set(model.records.map(\.id))
+            knownCompletedIDs = Set(model.records.filter { $0.status == .completed }.map(\.id))
             StatusItemController.shared.setup(model: model)
             let action = openWindowEnv
             StatusItemController.shared.setOpenWindow {
@@ -74,68 +90,68 @@ struct MainView: View {
 
     @Environment(\.openWindow) private var openWindowEnv
 
+    // 统一判断是否存在可清理的已完成下载记录，供两个清理入口共用。
+    private var hasClearableRecords: Bool {
+        model.records.contains(where: { $0.status == .completed })
+    }
+
     // MARK: 侧边栏
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text("下载任务")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text("\(model.records.count)")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.primary.opacity(0.07)))
-                Spacer()
-                if !model.records.isEmpty {
-                    ClearListButton { showClearConfirm = true }
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
-            .padding(.bottom, 9)
-            .alert("清空下载列表", isPresented: $showClearConfirm) {
-                Button("清空", role: .destructive) { model.clearAll() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("将移除全部任务记录，进行中的任务会停止；不会删除已下载的文件。")
-            }
-
             ScrollView {
-                LazyVStack(spacing: 2) {
+                LazyVStack(spacing: 8) {
                     ForEach(model.records) { rec in
-                        DownloadRow(rec: rec)
+                        DownloadRow(selectedIDs: selectedIDs, rec: rec)
                             .contextMenu { rowMenu(rec) }
                     }
                 }
+                .padding(.top, 12)
                 .padding(.bottom, 10)
             }
-            .overlay {
-                if model.records.isEmpty {
-                    EmptyListView()
-                }
-            }
         }
-        .frame(width: 430)
+        .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        .alert(selectedIDs.isEmpty ? "清理全部已完成记录" : "清理选中的已完成任务", isPresented: $showClearConfirm) {
+            Button("清理", role: .destructive) {
+                let completedIDs = Set(model.records.filter { $0.status == .completed }.map(\.id))
+                let targets = selectedIDs.isEmpty ? completedIDs : selectedIDs.intersection(completedIDs)
+                for id in targets { model.cancel(id) }
+                selectedIDs.subtract(targets)
+                if let focused = model.selectedID, targets.contains(focused) {
+                    model.selectedID = model.records.first(where: { !targets.contains($0.id) })?.id
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(selectedIDs.isEmpty ? "仅移除全部已完成的下载记录；未完成任务和已下载文件都会保留。" : "仅移除所选任务中已完成的记录；未完成任务和已下载文件都会保留。")
+        }
+        // 空状态覆盖整个左侧面板，而不是仅覆盖标题栏下方的滚动区域。
+        // 这样左右两侧的 EmptyStatePanel 都以同一窗口内容区中心为基准。
+        .overlay {
+            if model.records.isEmpty {
+                EmptyListView()
+            }
+        }
     }
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // 删除选中的下载记录（放在最左侧，紧邻新建下载）
+            // 清理已完成的下载记录：与侧栏垃圾桶共用同一确认流程和清理逻辑
             Button {
-                if let id = model.selectedID {
-                    model.cancel(id)
-                }
+                showClearConfirm = true
             } label: {
-                Label("删除记录", systemImage: "trash")
+                Label {
+                    Text("清理已完成")
+                } icon: {
+                    Image(systemName: "trash")
+                }
             }
-            .disabled(model.selectedID == nil)
-            .help("删除选中的下载记录（文件保留在下载目录）")
+            // 仅由可清理的已完成记录决定状态，不依赖任务选中或鼠标悬停。
+            .disabled(!hasClearableRecords || (!selectedIDs.isEmpty && !model.records.contains(where: { selectedIDs.contains($0.id) && $0.status == .completed })))
+            .help(selectedIDs.isEmpty ? "清理全部已完成记录" : "清理选中的已完成任务（支持多选）")
 
             QDDivider()
 
@@ -225,27 +241,29 @@ struct MainView: View {
     }
 }
 
-// MARK: - 清空列表按钮
+private extension Notification.Name {
+    static let quickdownSelectionChanged = Notification.Name("QuickDownSelectionChanged")
+}
 
-/// 侧栏头部的小型垃圾桶按钮：悬停变红提示危险操作
-private struct ClearListButton: View {
-    var action: () -> Void
-    @State private var hovering = false
+// MARK: - 空状态图标
+
+/// 左侧列表与右侧详情共用同一尺寸与构图，避免空状态图标大小、位置不一致。
+private struct EmptyStateDownloadIcon: View {
+    let tint: Color
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "trash")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(hovering ? Color.red : .secondary)
-                .padding(4)
-                .background(Capsule().fill(Color.primary.opacity(hovering ? 0.08 : 0)))
+        ZStack {
+            Circle()
+                .fill(tint.opacity(0.10))
+                .frame(width: 76, height: 76)
+            Circle()
+                .fill(tint.opacity(0.05))
+                .frame(width: 58, height: 58)
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(tint)
         }
-        .buttonStyle(.plain)
-        .help("清空列表")
-        .onHover { hover in
-            hovering = hover
-            if hover { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
-        }
+        .frame(width: 76, height: 76)
     }
 }
 
@@ -255,36 +273,46 @@ struct EmptyListView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(QDTheme.accent.opacity(0.10))
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .fill(QDTheme.accent.opacity(0.05))
-                    .frame(width: 68, height: 68)
-                Image(systemName: "arrow.down.circle")
-                    .font(.system(size: 36, weight: .light))
-                    .foregroundStyle(QDTheme.accentGradient)
-            }
+        EmptyStatePanel(
+            message: "点击「新建下载」或从浏览器接管下载。",
+            tint: QDTheme.accent,
+            showsNewDownload: true
+        )
+        .environmentObject(model)
+    }
+}
 
-            VStack(spacing: 5) {
-                Text("暂无下载任务")
-                    .font(.headline)
-                Text("点击「新建下载」开始，\n或在浏览器中点击下载链接，速下会自动接管。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+/// 左右两栏共用同一空状态布局：图标、标题、说明文字、间距及按钮占位完全一致。
+private struct EmptyStatePanel: View {
+    @EnvironmentObject private var model: AppModel
+    let message: String
+    let tint: Color
+    let showsNewDownload: Bool
+
+    var body: some View {
+        VStack(spacing: 18) {
+            EmptyStateDownloadIcon(tint: tint)
+
+            Text(message)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(Color.primary.opacity(0.52))
                     .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-            }
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: 360)
 
-            Button {
-                model.showAddSheet = true
-            } label: {
-                Label("新建下载", systemImage: "plus")
+            if showsNewDownload {
+                Button {
+                    model.showAddSheet = true
+                } label: {
+                    Label("新建下载", systemImage: "plus")
+                }
+                .buttonStyle(QDPrimaryButtonStyle())
+                .keyboardShortcut("n", modifiers: .command)
+                .frame(height: 40)
+            } else {
+                Color.clear.frame(height: 40)
             }
-            .buttonStyle(QDPrimaryButtonStyle())
-            .keyboardShortcut("n", modifiers: .command)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
@@ -307,65 +335,73 @@ struct CategoryTag: View {
     }
 }
 
-// MARK: - 列表行点击识别器（AppKit 原生，单击/双击互不干扰）
-// 悬停高亮不在这里做：tracking area 在窗口失焦/列表滚动时收不到 mouseExited，
-// 会导致多行同时卡在悬停色（残留），改用 SwiftUI 原生 .onHover（见 DownloadRow）。
-
-struct RowClickHandler: NSViewRepresentable {
-    let onSelect: () -> Void
-    let onDouble: () -> Void
-
-    func makeNSView(context: Context) -> RowClickNSView {
-        let view = RowClickNSView()
-        view.onSelect = onSelect
-        view.onDouble = onDouble
-        let single = NSClickGestureRecognizer(target: view, action: #selector(RowClickNSView.singleClicked(_:)))
-        single.numberOfClicksRequired = 1
-        single.delaysPrimaryMouseButtonEvents = false // 单击立即响应
-        let dbl = NSClickGestureRecognizer(target: view, action: #selector(RowClickNSView.doubleClicked(_:)))
-        dbl.numberOfClicksRequired = 2
-        dbl.delaysPrimaryMouseButtonEvents = true
-        view.addGestureRecognizer(single)
-        view.addGestureRecognizer(dbl)
-        return view
-    }
-
-    func updateNSView(_ nsView: RowClickNSView, context: Context) {
-        nsView.onSelect = onSelect
-        nsView.onDouble = onDouble
-    }
-}
-
-final class RowClickNSView: NSView {
-    var onSelect: (() -> Void)?
-    var onDouble: (() -> Void)?
-
-    @objc func singleClicked(_ sender: NSClickGestureRecognizer) {
-        onSelect?()
-    }
-
-    @objc func doubleClicked(_ sender: NSClickGestureRecognizer) {
-        onDouble?()
-    }
-
-    // 让右键事件向上传递，保证 SwiftUI contextMenu 正常工作
-    override func rightMouseDown(with event: NSEvent) {
-        nextResponder?.rightMouseDown(with: event)
-    }
-}
-
 // MARK: - 列表行
 
 struct DownloadRow: View {
     @EnvironmentObject private var model: AppModel
+    let selectedIDs: Set<UUID>
     @Environment(\.controlActiveState) private var controlActiveState
     let rec: DownloadRecord
     @State private var hovering = false
     /// 进度条是否可见：下载/暂停/出错始终可见；完成项仅在“本次会话刚完成”时显示 1 秒后淡出，
     /// 避免列表长期堆满绿色进度条。布局槽位固定保留，行高不跳。
     @State private var showProgressBar = true
+    @State private var fileCheckTick = false
 
-    private var isSelected: Bool { rec.id == model.selectedID }
+    private var isSelected: Bool { selectedIDs.contains(rec.id) || rec.id == model.selectedID }
+
+    /// 已完成记录只有在目标文件确实不存在时，才显示重新下载按钮。
+    private var completedFileExists: Bool {
+        _ = fileCheckTick
+        guard let path = rec.finalPath, !path.isEmpty else { return true }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    @ViewBuilder
+    private var rowActionButton: some View {
+        switch rec.status {
+        case .queued, .connecting, .downloading:
+            Button { model.pause(rec.id) } label: {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            .help("暂停任务")
+            .accessibilityLabel("暂停任务")
+        case .paused:
+            Button { model.resume(rec.id) } label: {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            .help("恢复任务")
+            .accessibilityLabel("恢复任务")
+        case .error:
+            Button { model.retry(rec.id) } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            .help("重试下载")
+            .accessibilityLabel("重试下载")
+        case .completed:
+            if !completedFileExists {
+                Button { model.retry(rec.id) } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .help("本地文件已不存在，重新下载")
+                .accessibilityLabel("重新下载")
+            }
+        case .cancelled:
+            EmptyView()
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -381,6 +417,7 @@ struct DownloadRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
+                    rowActionButton
                     CategoryTag(category: rec.category)
                 }
 
@@ -399,8 +436,25 @@ struct DownloadRow: View {
                         .truncationMode(.tail)
                     Spacer(minLength: 4)
                     sizeText
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text(rec.isSingle ? "单连接" : "\(rec.segments.count) 段")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: true, vertical: false)
+                    if let completedAt = rec.completedAt {
+                        Text("·")
+                            .foregroundStyle(.tertiary)
+                        Text("完成 \(Format.date(completedAt))")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
                 }
             }
+
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -414,14 +468,38 @@ struct DownloadRow: View {
         .animation(.easeOut(duration: 0.15), value: hovering)
         .animation(.easeOut(duration: 0.15), value: isSelected)
         .contentShape(Rectangle())
-        .overlay(RowClickHandler(
-            onSelect: { model.selectedID = rec.id },
-            onDouble: { model.openFile(rec) }))
+        .onTapGesture(count: 2) { model.openFile(rec) }
+        .onTapGesture(count: 1) {
+            let flags = NSEvent.modifierFlags
+            if flags.contains(.command) {
+                var next = selectedIDs
+                if next.contains(rec.id) { next.remove(rec.id) } else { next.insert(rec.id) }
+                model.selectedID = rec.id
+                // 通过通知主视图更新选择集合，保持 Command 多选。
+                NotificationCenter.default.post(name: .quickdownSelectionChanged, object: next)
+            } else if flags.contains(.shift), let anchor = model.selectedID,
+                      let a = model.records.firstIndex(where: { $0.id == anchor }),
+                      let b = model.records.firstIndex(where: { $0.id == rec.id }) {
+                let range = min(a, b)...max(a, b)
+                NotificationCenter.default.post(name: .quickdownSelectionChanged, object: Set(model.records[range].map(\.id)))
+            } else {
+                model.selectedID = rec.id
+                NotificationCenter.default.post(name: .quickdownSelectionChanged, object: Set([rec.id]))
+            }
+        }
         .onHover { hovering = $0 }
         .onDisappear { hovering = false } // 滚动出屏/重建时清掉悬停态，避免颜色残留
         .onAppear {
             // 首次出现时若已是完成状态（如启动后、切换筛选），不显示绿色进度条
             if rec.status == .completed { showProgressBar = false }
+        }
+        // 文件可能在应用运行期间被用户从 Finder 删除；定期检查，及时显示/隐藏重新下载按钮。
+        .task(id: "\(rec.status.rawValue)-\(rec.finalPath ?? "")") {
+            guard rec.status == .completed else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if !Task.isCancelled { fileCheckTick.toggle() }
+            }
         }
         .onChange(of: rec.status) { newStatus in
             // 仅在本次会话内真正“完成”的那一刻，绿色进度条显示 1 秒后淡出
@@ -454,6 +532,7 @@ struct DownloadRow: View {
         }
     }
 
+
     private var sizeText: some View {
         let shownSize = rec.totalSize > 0 ? rec.totalSize : rec.downloadedSize
         return Text(shownSize > 0 ? Format.bytes(shownSize) : "—")
@@ -466,7 +545,7 @@ struct DownloadRow: View {
         if isSelected { return QDTheme.accent.opacity(0.14) }
         // 窗口非焦点时不显示悬停色：失焦瞬间收不到 mouseExited，会有整行残留
         if hovering, controlActiveState == .active { return Color.primary.opacity(0.07) }
-        return .clear
+        return Color.primary.opacity(0.025)
     }
 
     private var statusColor: Color {

@@ -69,7 +69,8 @@ cp "$BIN" "$APP/Contents/MacOS/QuickDown"
 cp "$BRIDGE_BIN" "$APP/Contents/MacOS/QuickDownBridge"
 codesign --force --sign - "$APP/Contents/MacOS/QuickDownBridge"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+test -s Resources/QuickDown.icns || { echo "缺少原始主程序图标 Resources/QuickDown.icns" >&2; exit 1; }
+cp Resources/QuickDown.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # 内置浏览器扩展（文件夹 + 拖拽安装用 CRX）
