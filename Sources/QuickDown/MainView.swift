@@ -390,8 +390,58 @@ struct DownloadRow: View {
     /// 进度条是否可见：下载/暂停/出错始终可见；完成项仅在“本次会话刚完成”时显示 1 秒后淡出，
     /// 避免列表长期堆满绿色进度条。布局槽位固定保留，行高不跳。
     @State private var showProgressBar = true
+    @State private var fileCheckTick = false
 
     private var isSelected: Bool { rec.id == model.selectedID }
+
+    /// 已完成记录只有在目标文件确实不存在时，才显示重新下载按钮。
+    private var completedFileExists: Bool {
+        _ = fileCheckTick
+        guard let path = rec.finalPath, !path.isEmpty else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    @ViewBuilder
+    private var rowActionButton: some View {
+        switch rec.status {
+        case .queued, .connecting, .downloading:
+            Button { model.pause(rec.id) } label: {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+            }
+            .help("暂停任务")
+            .accessibilityLabel("暂停任务")
+        case .paused:
+            Button { model.resume(rec.id) } label: {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+            }
+            .help("恢复任务")
+            .accessibilityLabel("恢复任务")
+        case .error:
+            Button { model.retry(rec.id) } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+            }
+            .help("重试下载")
+            .accessibilityLabel("重试下载")
+        case .completed:
+            if !completedFileExists {
+                Button { model.retry(rec.id) } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 26, height: 26)
+                }
+                .help("本地文件已不存在，重新下载")
+                .accessibilityLabel("重新下载")
+            }
+        case .cancelled:
+            EmptyView()
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -443,6 +493,8 @@ struct DownloadRow: View {
                     }
                 }
             }
+
+            rowActionButton
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -456,7 +508,7 @@ struct DownloadRow: View {
         .animation(.easeOut(duration: 0.15), value: hovering)
         .animation(.easeOut(duration: 0.15), value: isSelected)
         .contentShape(Rectangle())
-        .overlay(RowClickHandler(
+        .background(RowClickHandler(
             onSelect: { model.selectedID = rec.id },
             onDouble: { model.openFile(rec) }))
         .onHover { hovering = $0 }
@@ -464,6 +516,14 @@ struct DownloadRow: View {
         .onAppear {
             // 首次出现时若已是完成状态（如启动后、切换筛选），不显示绿色进度条
             if rec.status == .completed { showProgressBar = false }
+        }
+        // 文件可能在应用运行期间被用户从 Finder 删除；定期检查，及时显示/隐藏重新下载按钮。
+        .task(id: "\(rec.status.rawValue)-\(rec.finalPath ?? "")") {
+            guard rec.status == .completed else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if !Task.isCancelled { fileCheckTick.toggle() }
+            }
         }
         .onChange(of: rec.status) { newStatus in
             // 仅在本次会话内真正“完成”的那一刻，绿色进度条显示 1 秒后淡出
