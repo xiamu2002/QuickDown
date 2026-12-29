@@ -7,6 +7,8 @@ struct MainView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
     @State private var showClearConfirm = false
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var knownRecordIDs: Set<UUID> = []
 
     var body: some View {
         Group {
@@ -22,11 +24,23 @@ struct MainView: View {
         .frame(
             minWidth: 430,
             maxWidth: .infinity,
-            minHeight: 260,
+            minHeight: 200,
             maxHeight: .infinity
         )
         .navigationTitle("速下下载管理器")
         .toolbar { toolbarContent }
+        // 新任务进入列表时自动聚焦并选中该任务；不改变用户已有的多选操作。
+        .onReceive(NotificationCenter.default.publisher(for: .quickdownSelectionChanged)) { note in
+            if let ids = note.object as? Set<UUID> { selectedIDs = ids }
+        }
+        .onChange(of: model.records.map(\.id)) { newIDs in
+            let currentIDs = Set(newIDs)
+            if let newID = newIDs.first(where: { !knownRecordIDs.contains($0) }) {
+                selectedIDs = [newID]
+                model.selectedID = newID
+            }
+            knownRecordIDs = currentIDs
+        }
         .safeAreaInset(edge: .bottom) { StatusBarView() }
         .sheet(isPresented: $model.showAddSheet) {
             AddURLSheet()
@@ -66,7 +80,7 @@ struct MainView: View {
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(model.records) { rec in
-                        DownloadRow(rec: rec)
+                        DownloadRow(rec: rec, selectedIDs: selectedIDs)
                             .contextMenu { rowMenu(rec) }
                     }
                 }
@@ -77,11 +91,19 @@ struct MainView: View {
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
-        .alert("清空下载列表", isPresented: $showClearConfirm) {
-            Button("清空", role: .destructive) { model.clearAll() }
+        .alert(selectedIDs.isEmpty ? "清理全部已完成记录" : "清理选中的已完成任务", isPresented: $showClearConfirm) {
+            Button("清理", role: .destructive) {
+                let completedIDs = Set(model.records.filter { $0.status == .completed }.map(\.id))
+                let targets = selectedIDs.isEmpty ? completedIDs : selectedIDs.intersection(completedIDs)
+                for id in targets { model.cancel(id) }
+                selectedIDs.subtract(targets)
+                if let focused = model.selectedID, targets.contains(focused) {
+                    model.selectedID = model.records.first(where: { !targets.contains($0.id) })?.id
+                }
+            }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("仅移除已完成的下载记录；正在下载、排队、暂停或出错的任务都会保留，已下载的文件不会删除。")
+            Text(selectedIDs.isEmpty ? "仅移除全部已完成的下载记录；未完成任务和已下载文件都会保留。" : "仅移除所选任务中已完成的记录；未完成任务和已下载文件都会保留。")
         }
         // 空状态覆盖整个左侧面板，而不是仅覆盖标题栏下方的滚动区域。
         // 这样左右两侧的 EmptyStatePanel 都以同一窗口内容区中心为基准。
@@ -103,12 +125,11 @@ struct MainView: View {
                     Text("清理已完成")
                 } icon: {
                     Image(systemName: "trash")
-                        .foregroundStyle(hasClearableRecords ? QDTheme.accent : Color.secondary.opacity(0.55))
                 }
             }
             // 仅由可清理的已完成记录决定状态，不依赖任务选中或鼠标悬停。
-            .disabled(!hasClearableRecords)
-            .help("仅清理已完成的下载记录；没有可清理记录时不可用")
+            .disabled(!hasClearableRecords || (!selectedIDs.isEmpty && !model.records.contains(where: { selectedIDs.contains($0.id) && $0.status == .completed })))
+            .help(selectedIDs.isEmpty ? "清理全部已完成记录" : "清理选中的已完成任务（支持多选）")
 
             QDDivider()
 
@@ -196,6 +217,10 @@ struct MainView: View {
             }
         }
     }
+}
+
+private extension Notification.Name {
+    static let quickdownSelectionChanged = Notification.Name("QuickDownSelectionChanged")
 }
 
 // MARK: - 空状态图标
@@ -292,6 +317,7 @@ struct CategoryTag: View {
 
 struct DownloadRow: View {
     @EnvironmentObject private var model: AppModel
+    let selectedIDs: Set<UUID>
     @Environment(\.controlActiveState) private var controlActiveState
     let rec: DownloadRecord
     @State private var hovering = false
@@ -300,7 +326,7 @@ struct DownloadRow: View {
     @State private var showProgressBar = true
     @State private var fileCheckTick = false
 
-    private var isSelected: Bool { rec.id == model.selectedID }
+    private var isSelected: Bool { selectedIDs.contains(rec.id) || rec.id == model.selectedID }
 
     /// 已完成记录只有在目标文件确实不存在时，才显示重新下载按钮。
     private var completedFileExists: Bool {
@@ -421,7 +447,24 @@ struct DownloadRow: View {
         .animation(.easeOut(duration: 0.15), value: isSelected)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { model.openFile(rec) }
-        .onTapGesture(count: 1) { model.selectedID = rec.id }
+        .onTapGesture(count: 1) {
+            let flags = NSEvent.modifierFlags
+            if flags.contains(.command) {
+                var next = selectedIDs
+                if next.contains(rec.id) { next.remove(rec.id) } else { next.insert(rec.id) }
+                model.selectedID = rec.id
+                // 通过通知主视图更新选择集合，保持 Command 多选。
+                NotificationCenter.default.post(name: .quickdownSelectionChanged, object: next)
+            } else if flags.contains(.shift), let anchor = model.selectedID,
+                      let a = model.records.firstIndex(where: { $0.id == anchor }),
+                      let b = model.records.firstIndex(where: { $0.id == rec.id }) {
+                let range = min(a, b)...max(a, b)
+                NotificationCenter.default.post(name: .quickdownSelectionChanged, object: Set(model.records[range].map(\.id)))
+            } else {
+                model.selectedID = rec.id
+                NotificationCenter.default.post(name: .quickdownSelectionChanged, object: Set([rec.id]))
+            }
+        }
         .onHover { hovering = $0 }
         .onDisappear { hovering = false } // 滚动出屏/重建时清掉悬停态，避免颜色残留
         .onAppear {
