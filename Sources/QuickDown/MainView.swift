@@ -64,12 +64,13 @@ struct MainView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             ScrollView {
-                LazyVStack(spacing: 2) {
+                LazyVStack(spacing: 8) {
                     ForEach(model.records) { rec in
                         DownloadRow(rec: rec)
                             .contextMenu { rowMenu(rec) }
                     }
                 }
+                .padding(.top, 12)
                 .padding(.bottom, 10)
             }
         }
@@ -282,53 +283,6 @@ struct CategoryTag: View {
     }
 }
 
-// MARK: - 列表行点击识别器（AppKit 原生，单击/双击互不干扰）
-// 悬停高亮不在这里做：tracking area 在窗口失焦/列表滚动时收不到 mouseExited，
-// 会导致多行同时卡在悬停色（残留），改用 SwiftUI 原生 .onHover（见 DownloadRow）。
-
-struct RowClickHandler: NSViewRepresentable {
-    let onSelect: () -> Void
-    let onDouble: () -> Void
-
-    func makeNSView(context: Context) -> RowClickNSView {
-        let view = RowClickNSView()
-        view.onSelect = onSelect
-        view.onDouble = onDouble
-        let single = NSClickGestureRecognizer(target: view, action: #selector(RowClickNSView.singleClicked(_:)))
-        single.numberOfClicksRequired = 1
-        single.delaysPrimaryMouseButtonEvents = false // 单击立即响应
-        let dbl = NSClickGestureRecognizer(target: view, action: #selector(RowClickNSView.doubleClicked(_:)))
-        dbl.numberOfClicksRequired = 2
-        dbl.delaysPrimaryMouseButtonEvents = true
-        view.addGestureRecognizer(single)
-        view.addGestureRecognizer(dbl)
-        return view
-    }
-
-    func updateNSView(_ nsView: RowClickNSView, context: Context) {
-        nsView.onSelect = onSelect
-        nsView.onDouble = onDouble
-    }
-}
-
-final class RowClickNSView: NSView {
-    var onSelect: (() -> Void)?
-    var onDouble: (() -> Void)?
-
-    @objc func singleClicked(_ sender: NSClickGestureRecognizer) {
-        onSelect?()
-    }
-
-    @objc func doubleClicked(_ sender: NSClickGestureRecognizer) {
-        onDouble?()
-    }
-
-    // 让右键事件向上传递，保证 SwiftUI contextMenu 正常工作
-    override func rightMouseDown(with event: NSEvent) {
-        nextResponder?.rightMouseDown(with: event)
-    }
-}
-
 // MARK: - 列表行
 
 struct DownloadRow: View {
@@ -461,9 +415,8 @@ struct DownloadRow: View {
         .animation(.easeOut(duration: 0.15), value: hovering)
         .animation(.easeOut(duration: 0.15), value: isSelected)
         .contentShape(Rectangle())
-        .background(RowClickHandler(
-            onSelect: { model.selectedID = rec.id },
-            onDouble: { model.openFile(rec) }))
+        .onTapGesture(count: 2) { model.openFile(rec) }
+        .onTapGesture(count: 1) { model.selectedID = rec.id }
         .onHover { hovering = $0 }
         .onDisappear { hovering = false } // 滚动出屏/重建时清掉悬停态，避免颜色残留
         .onAppear {
@@ -521,7 +474,7 @@ struct DownloadRow: View {
         if isSelected { return QDTheme.accent.opacity(0.14) }
         // 窗口非焦点时不显示悬停色：失焦瞬间收不到 mouseExited，会有整行残留
         if hovering, controlActiveState == .active { return Color.primary.opacity(0.07) }
-        return .clear
+        return Color.primary.opacity(0.025)
     }
 
     private var statusColor: Color {

@@ -30,6 +30,13 @@ jobs:
       - name: Build Intel macOS app
         run: ./Scripts/build.sh release
 
+      - name: Verify bundled original macOS app icon
+        run: |
+          test -s Resources/QuickDown.icns
+          cmp Resources/QuickDown.icns dist/QuickDown.app/Contents/Resources/AppIcon.icns
+          shasum -a 256 Resources/QuickDown.icns dist/QuickDown.app/Contents/Resources/AppIcon.icns
+          file dist/QuickDown.app/Contents/Resources/AppIcon.icns
+
       - name: Validate generated Chrome extension icons
         run: |
           python3 - <<'PY'
