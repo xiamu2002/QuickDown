@@ -6,7 +6,7 @@ import QuickDownCore
 struct MainView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.controlActiveState) private var controlActiveState
+    @Environment(\.appearsActive) private var appearsActive
     @State private var showClearConfirm = false
     @State private var selectedIDs: Set<UUID> = []
     @State private var knownRecordIDs: Set<UUID> = []
@@ -44,8 +44,8 @@ struct MainView: View {
             knownRecordIDs = currentIDs
         }
         // 窗口失去激活状态（点击窗口外或切换到其他应用）时，清除任务选择焦点。
-        .onChange(of: controlActiveState) { newState in
-            if newState != .active {
+        .onChange(of: appearsActive) { isActive in
+            if !isActive {
                 selectedIDs.removeAll()
                 model.selectedID = nil
             }
