@@ -397,7 +397,7 @@ struct DownloadRow: View {
     /// 已完成记录只有在目标文件确实不存在时，才显示重新下载按钮。
     private var completedFileExists: Bool {
         _ = fileCheckTick
-        guard let path = rec.finalPath, !path.isEmpty else { return false }
+        guard let path = rec.finalPath, !path.isEmpty else { return true }
         return FileManager.default.fileExists(atPath: path)
     }
 
@@ -410,6 +410,7 @@ struct DownloadRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 26, height: 26)
             }
+            .buttonStyle(.plain)
             .help("暂停任务")
             .accessibilityLabel("暂停任务")
         case .paused:
@@ -418,6 +419,7 @@ struct DownloadRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 26, height: 26)
             }
+            .buttonStyle(.plain)
             .help("恢复任务")
             .accessibilityLabel("恢复任务")
         case .error:
@@ -426,6 +428,7 @@ struct DownloadRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 26, height: 26)
             }
+            .buttonStyle(.plain)
             .help("重试下载")
             .accessibilityLabel("重试下载")
         case .completed:
@@ -435,6 +438,7 @@ struct DownloadRow: View {
                         .font(.system(size: 11, weight: .semibold))
                         .frame(width: 26, height: 26)
                 }
+                .buttonStyle(.plain)
                 .help("本地文件已不存在，重新下载")
                 .accessibilityLabel("重新下载")
             }
