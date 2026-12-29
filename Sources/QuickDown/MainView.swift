@@ -80,7 +80,7 @@ struct MainView: View {
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(model.records) { rec in
-                        DownloadRow(rec: rec, selectedIDs: selectedIDs)
+                        DownloadRow(selectedIDs: selectedIDs, rec: rec)
                             .contextMenu { rowMenu(rec) }
                     }
                 }
