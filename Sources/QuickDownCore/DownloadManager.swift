@@ -164,6 +164,12 @@ public final class DownloadManager: @unchecked Sendable {
         lock.unlock()
         guard let box else { return }
         box.mutate { rec in
+            // 已完成文件丢失后重新下载：清除旧完成时间和进度，避免新任务仍显示旧完成信息。
+            if rec.status == .completed {
+                rec.completedAt = nil
+                rec.downloadedSize = 0
+                rec.segments = []
+            }
             rec.status = .queued
             rec.errorMessage = nil
         }
