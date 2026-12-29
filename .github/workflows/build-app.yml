@@ -1,4 +1,4 @@
-name: Build QuickDown.app and Chrome extension
+name: fix - QuickDown Universal 2 Build
 
 on:
   push:
