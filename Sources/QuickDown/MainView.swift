@@ -149,6 +149,7 @@ struct MainView: View {
                     Image(systemName: "trash")
                 }
             }
+            .labelStyle(.iconOnly)
             // 仅由可清理的已完成记录决定状态，不依赖任务选中或鼠标悬停。
             .disabled(!hasClearableRecords || (!selectedIDs.isEmpty && !model.records.contains(where: { selectedIDs.contains($0.id) && $0.status == .completed })))
             .help(selectedIDs.isEmpty ? "清理全部已完成记录" : "清理选中的已完成任务（支持多选）")
@@ -158,6 +159,7 @@ struct MainView: View {
             } label: {
                 Label("新建下载", systemImage: "plus")
             }
+            .labelStyle(.iconOnly)
             .help("新建下载 (⌘N)")
 
             Button {
@@ -165,6 +167,7 @@ struct MainView: View {
             } label: {
                 Label("全部开始", systemImage: "play.fill")
             }
+            .labelStyle(.iconOnly)
             .help("全部开始")
 
             Button {
@@ -172,15 +175,16 @@ struct MainView: View {
             } label: {
                 Label("全部暂停", systemImage: "pause.fill")
             }
+            .labelStyle(.iconOnly)
             .help("全部暂停")
         }
-        .labelStyle(.iconOnly)
         ToolbarItemGroup(placement: .navigation) {
             Button {
                 model.openDownloadFolder()
             } label: {
                 Label("打开下载目录", systemImage: "folder")
             }
+            .labelStyle(.iconOnly)
             .help("打开下载目录")
         }
         ToolbarItem(placement: .automatic) {
@@ -189,6 +193,7 @@ struct MainView: View {
             } label: {
                 Label("设置", systemImage: "gearshape")
             }
+            .labelStyle(.iconOnly)
         }
     }
 
