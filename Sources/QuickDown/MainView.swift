@@ -29,7 +29,7 @@ struct MainView: View {
             minHeight: 200,
             maxHeight: .infinity
         )
-        .navigationTitle("速下下载管理器")
+        .navigationTitle("速下")
         .toolbar { toolbarContent }
         // 新任务进入列表时自动聚焦并选中该任务；不改变用户已有的多选操作。
         .onReceive(NotificationCenter.default.publisher(for: .quickdownSelectionChanged)) { note in
@@ -153,8 +153,6 @@ struct MainView: View {
             .disabled(!hasClearableRecords || (!selectedIDs.isEmpty && !model.records.contains(where: { selectedIDs.contains($0.id) && $0.status == .completed })))
             .help(selectedIDs.isEmpty ? "清理全部已完成记录" : "清理选中的已完成任务（支持多选）")
 
-            QDDivider()
-
             Button {
                 model.showAddSheet = true
             } label: {
@@ -176,6 +174,7 @@ struct MainView: View {
             }
             .help("全部暂停")
         }
+        .labelStyle(.iconOnly)
         ToolbarItemGroup(placement: .navigation) {
             Button {
                 model.openDownloadFolder()

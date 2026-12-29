@@ -25,7 +25,7 @@ final class StatusItemController: NSObject {
             button.target = self
             button.action = #selector(statusClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "速下下载管理器：左键打开主界面，右键菜单"
+            button.toolTip = "速下：左键打开主界面，右键菜单"
         }
         statusItem = item
     }
@@ -145,7 +145,7 @@ final class StatusItemController: NSObject {
         // activate 在新版 macOS 是协作式的，速下在后台时可能抢不到焦点，
         // 窗口会开在当前应用后面 —— 统一用「短暂置顶」确保出现在最前
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            self?.popWindowToFront(titled: "速下下载管理器")
+            self?.popWindowToFront(titled: "速下")
         }
     }
 

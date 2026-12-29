@@ -9,7 +9,7 @@ struct QuickDownApp: App {
     var body: some Scene {
         // 使用单窗口场景 Window（而非 WindowGroup）：保证无论 openWindow 被调用多少次，
         // 主窗口永远只有一份 —— 已存在则带到前台，已关闭则重建，不会叠加出多个窗口。
-        Window("速下下载管理器", id: "main") {
+        Window("速下", id: "main") {
             MainView()
                 .environmentObject(model)
         }
