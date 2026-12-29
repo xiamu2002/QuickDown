@@ -63,33 +63,6 @@ struct MainView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text("下载任务")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text("\(model.records.count)")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.primary.opacity(0.07)))
-                Spacer()
-                if !model.records.isEmpty {
-                    ClearListButton(isEnabled: hasClearableRecords) {
-                        showClearConfirm = true
-                    }
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
-            .padding(.bottom, 9)
-            .alert("清空下载列表", isPresented: $showClearConfirm) {
-                Button("清空", role: .destructive) { model.clearAll() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("仅移除已完成的下载记录；正在下载、排队、暂停或出错的任务都会保留，已下载的文件不会删除。")
-            }
-
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(model.records) { rec in
@@ -103,6 +76,12 @@ struct MainView: View {
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        .alert("清空下载列表", isPresented: $showClearConfirm) {
+            Button("清空", role: .destructive) { model.clearAll() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("仅移除已完成的下载记录；正在下载、排队、暂停或出错的任务都会保留，已下载的文件不会删除。")
+        }
         // 空状态覆盖整个左侧面板，而不是仅覆盖标题栏下方的滚动区域。
         // 这样左右两侧的 EmptyStatePanel 都以同一窗口内容区中心为基准。
         .overlay {
@@ -209,36 +188,6 @@ struct MainView: View {
             if !name.isEmpty {
                 model.rename(rec.id, to: name)
             }
-        }
-    }
-}
-
-// MARK: - 清空列表按钮
-
-/// 侧栏头部的小型垃圾桶按钮：悬停变红提示危险操作
-private struct ClearListButton: View {
-    let isEnabled: Bool
-    var action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "trash")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(
-                    isEnabled
-                        ? (hovering ? Color.red : Color.secondary)
-                        : Color.secondary.opacity(0.45)
-                )
-                .padding(4)
-                .background(Capsule().fill(Color.primary.opacity(hovering && isEnabled ? 0.08 : 0)))
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .help(isEnabled ? "清理已完成的下载记录" : "没有可清理的已完成记录")
-        .onHover { hover in
-            hovering = hover && isEnabled
-            if hover && isEnabled { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
         }
     }
 }
