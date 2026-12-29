@@ -28,7 +28,7 @@ jobs:
           swift --version
 
       - name: Build Intel macOS app
-        run: ./Scripts/build.sh release
+        run: bash ./Scripts/build.sh release
 
       - name: Verify bundled original macOS app icon
         run: |
