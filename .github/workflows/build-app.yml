@@ -27,8 +27,23 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Build Intel macOS app
-        run: bash ./Scripts/build.sh release
+      - name: Build Universal 2 macOS app
+        run: bash ./Scripts/build.sh universal
+
+      - name: Verify Universal 2 architectures and deployment target
+        run: |
+          set -euo pipefail
+          for binary in \
+            dist/QuickDown.app/Contents/MacOS/QuickDown \
+            dist/QuickDown.app/Contents/MacOS/QuickDownBridge; do
+            test -s "$binary"
+            lipo -verify_arch x86_64 arm64 "$binary"
+            lipo -info "$binary"
+            vtool -show-build "$binary"
+          done
+          MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" dist/QuickDown.app/Contents/Info.plist)
+          echo "Minimum macOS: $MIN_OS"
+          test "$MIN_OS" = "13.0"
 
       - name: Verify bundled original macOS app icon
         run: |
