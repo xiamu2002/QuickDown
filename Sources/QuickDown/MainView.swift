@@ -276,6 +276,10 @@ private final class ToolbarConfigurationProbe: NSView {
         guard let toolbar = window?.toolbar else { return }
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
+        // macOS 15 起，显示模式切换独立于工具栏项目自定义，必须单独关闭。
+        if #available(macOS 15.0, *) {
+            toolbar.allowsDisplayModeCustomization = false
+        }
     }
 }
 
