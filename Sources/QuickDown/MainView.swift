@@ -519,7 +519,7 @@ struct DownloadRow: View {
             QDProgressBar(value: rec.progress >= 0 ? rec.progress : 0,
                           height: 2,
                           gradient: progressGradient)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 14)
                 .opacity(showProgressBar ? 1 : 0)
                 .animation(.easeInOut(duration: 0.35), value: showProgressBar)
         }
