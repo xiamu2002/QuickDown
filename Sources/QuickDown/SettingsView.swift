@@ -117,25 +117,91 @@ struct GeneralSettingsView: View {
     @Binding var settings: AppSettings
     @State private var delayUnit: Int = 60
     @State private var delayAmount: Int = 0
-    @State private var showDirPicker = false
+
+    private func addDownloadDirectory() {
+        let panel = NSOpenPanel()
+        panel.title = "添加下载目录"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            let path = url.standardizedFileURL.path
+            guard !settings.downloadDirectories.contains(path) else { return }
+            settings.downloadDirectories.append(path)
+            if settings.downloadDirectory.isEmpty {
+                settings.downloadDirectory = path
+            }
+        }
+    }
+
+    private func moveDownloadDirectory(at index: Int, offset: Int) {
+        let destination = index + offset
+        guard settings.downloadDirectories.indices.contains(index),
+              settings.downloadDirectories.indices.contains(destination) else { return }
+        settings.downloadDirectories.swapAt(index, destination)
+        settings.downloadDirectory = settings.downloadDirectories[0]
+    }
+
+    private func removeDownloadDirectory(at index: Int) {
+        guard settings.downloadDirectories.count > 1,
+              settings.downloadDirectories.indices.contains(index) else { return }
+        settings.downloadDirectories.remove(at: index)
+        settings.downloadDirectory = settings.downloadDirectories[0]
+    }
 
     var body: some View {
         Form {
-            HStack {
-                Text("下载目录")
-                Spacer()
-                Text(settings.downloadDirectory)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(.secondary)
-                Button("选择…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = true
-                    panel.canChooseFiles = false
-                    panel.allowsMultipleSelection = false
-                    if panel.runModal() == .OK, let url = panel.url {
-                        settings.downloadDirectory = url.path
+            Section("下载目录") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(settings.downloadDirectories.indices, id: \.self) { index in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(index == 0 ? "默认下载目录" : "备用目录 \(index + 1)")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(index == 0 ? Color.accentColor : Color.secondary)
+                                Text(settings.downloadDirectories[index])
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            Spacer(minLength: 4)
+                            Button {
+                                moveDownloadDirectory(at: index, offset: -1)
+                            } label: {
+                                Image(systemName: "chevron.up")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("上移")
+                            .disabled(index == 0)
+                            Button {
+                                moveDownloadDirectory(at: index, offset: 1)
+                            } label: {
+                                Image(systemName: "chevron.down")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("下移")
+                            .disabled(index == settings.downloadDirectories.count - 1)
+                            Button(role: .destructive) {
+                                removeDownloadDirectory(at: index)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("移除此目录")
+                            .disabled(settings.downloadDirectories.count <= 1)
+                        }
+                        .padding(.vertical, 2)
                     }
+                    Button {
+                        addDownloadDirectory()
+                    } label: {
+                        Label("添加下载目录", systemImage: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    Text("列表第一项为默认下载目录；上移或下移可调整顺序。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
             Picker("同时下载数", selection: $settings.maxConcurrent) {
