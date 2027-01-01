@@ -403,12 +403,10 @@ public final class DownloadManager: @unchecked Sendable {
     /// 分片（文件名与目录均与记录匹配）会被保留。
     public func cleanupOrphanPartFiles() {
         let fm = FileManager.default
-        let dir = settings.downloadDirectory
-        guard !dir.isEmpty, fm.fileExists(atPath: dir),
-              let entries = try? fm.contentsOfDirectory(atPath: dir) else { return }
 
-        // 已知任务拥有的分片路径集合
+        // 同时扫描所有已配置目录；任务自己的分片仍按记录路径排除，不影响断点续传。
         lock.lock()
+        let directories = Array(Set(settings.downloadDirectories + [settings.downloadDirectory]))
         let owned: Set<String> = {
             var s = Set<String>()
             for box in boxes.values {
@@ -424,14 +422,17 @@ public final class DownloadManager: @unchecked Sendable {
         lock.unlock()
 
         var deleted = 0
-        for entry in entries where FileNaming.parsePartFileName(entry) != nil {
-            let full = (dir as NSString).appendingPathComponent(entry)
-            if !owned.contains(full), (try? fm.removeItem(atPath: full)) != nil {
-                deleted += 1
+        for dir in directories where !dir.isEmpty && fm.fileExists(atPath: dir) {
+            guard let entries = try? fm.contentsOfDirectory(atPath: dir) else { continue }
+            for entry in entries where FileNaming.parsePartFileName(entry) != nil {
+                let full = (dir as NSString).appendingPathComponent(entry)
+                if !owned.contains(full), (try? fm.removeItem(atPath: full)) != nil {
+                    deleted += 1
+                }
             }
         }
         if deleted > 0 {
-            NSLog("QuickDown: 启动清理孤儿 .part 分片 \(deleted) 个（目录: %@）", dir)
+            NSLog("QuickDown: 启动清理孤儿 .part 分片 \(deleted) 个（已配置目录）")
         }
     }
 

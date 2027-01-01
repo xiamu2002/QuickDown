@@ -141,6 +141,27 @@ struct MainView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            // 快速切换默认下载目录：选择后将该目录提升到列表第一项。
+            Menu {
+                ForEach(model.downloadDirectories, id: \.self) { directory in
+                    Button {
+                        model.setDefaultDownloadDirectory(directory)
+                    } label: {
+                        if directory == model.defaultDownloadDirectory {
+                            Label(directory, systemImage: "checkmark")
+                        } else {
+                            Text(directory)
+                        }
+                    }
+                    .help(directory)
+                }
+            } label: {
+                Label("切换下载目录", systemImage: "folder")
+            }
+            .labelStyle(.iconOnly)
+            .help("切换默认下载目录")
+            .disabled(model.downloadDirectories.count < 2)
+
             // 清理已完成的下载记录：与侧栏垃圾桶共用同一确认流程和清理逻辑
             Button {
                 showClearConfirm = true
@@ -284,6 +305,7 @@ private final class ToolbarConfigurationProbe: NSView {
         // SwiftUI 的 .help 在原生 NSToolbarItem 上并非总能传递到实际悬停视图。
         // 直接给工具栏项目及其 NSView 设置 tooltip，确保图标悬停时显示功能名称。
         let tooltips: [String: String] = [
+            "切换下载目录": "切换默认下载目录",
             "清理已完成": "清理全部已完成记录",
             "新建下载": "新建下载 (⌘N)",
             "全部开始": "全部开始",
