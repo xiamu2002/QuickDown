@@ -273,6 +273,7 @@ final class AppModel: ObservableObject {
         updated.downloadDirectory = updated.downloadDirectories[0]
         SettingsStore.shared.update { $0 = updated }
         applySettings()
+        NotificationCenter.default.post(name: Notification.Name("QuickDownDownloadDirectoriesChanged"), object: nil)
     }
 
     // MARK: - 通知
