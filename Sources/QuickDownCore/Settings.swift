@@ -7,6 +7,8 @@ import Foundation
 //  onDisappear 并不可靠 —— 窗口被缓存隐藏而非销毁，导致设置从未写回 Store/Manager）
 public struct AppSettings: Codable, Sendable, Equatable {
     public var downloadDirectory: String
+    /// 可选下载目录列表；第一项始终是新任务使用的默认目录。
+    public var downloadDirectories: [String]
     public var maxConcurrent: Int       // 同时下载数
     public var maxSegments: Int         // 分段数
     public var minSegmentSize: Int64    // 小于该大小不分段
@@ -32,6 +34,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public init(
         downloadDirectory: String = AppSettings.defaultDownloadDirectory,
+        downloadDirectories: [String]? = nil,
         maxConcurrent: Int = 3,
         maxSegments: Int = 8,
         minSegmentSize: Int64 = 1024 * 1024, // 1MB 以下不分段
@@ -53,7 +56,13 @@ public struct AppSettings: Codable, Sendable, Equatable {
         proxyUsername: String? = nil,
         proxyPassword: String? = nil
     ) {
-        self.downloadDirectory = downloadDirectory
+        var directories: [String] = []
+        for path in (downloadDirectories ?? [downloadDirectory]) where !path.isEmpty && !directories.contains(path) {
+            directories.append(path)
+        }
+        if directories.isEmpty { directories = [downloadDirectory] }
+        self.downloadDirectories = directories
+        self.downloadDirectory = directories[0]
         self.maxConcurrent = maxConcurrent
         self.maxSegments = maxSegments
         self.minSegmentSize = minSegmentSize
@@ -79,7 +88,14 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// 兼容旧配置文件：缺失字段使用默认值
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        downloadDirectory = try c.decodeIfPresent(String.self, forKey: .downloadDirectory) ?? AppSettings.defaultDownloadDirectory
+        let legacyDownloadDirectory = try c.decodeIfPresent(String.self, forKey: .downloadDirectory) ?? AppSettings.defaultDownloadDirectory
+        let storedDirectories = try c.decodeIfPresent([String].self, forKey: .downloadDirectories) ?? [legacyDownloadDirectory]
+        var normalizedDirectories: [String] = []
+        for path in storedDirectories where !path.isEmpty && !normalizedDirectories.contains(path) {
+            normalizedDirectories.append(path)
+        }
+        downloadDirectories = normalizedDirectories.isEmpty ? [legacyDownloadDirectory] : normalizedDirectories
+        downloadDirectory = downloadDirectories[0]
         maxConcurrent = try c.decodeIfPresent(Int.self, forKey: .maxConcurrent) ?? 3
         maxSegments = try c.decodeIfPresent(Int.self, forKey: .maxSegments) ?? 8
         minSegmentSize = try c.decodeIfPresent(Int64.self, forKey: .minSegmentSize) ?? 1024 * 1024
