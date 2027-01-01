@@ -420,7 +420,7 @@ struct DownloadRow: View {
             Button { model.pause(rec.id) } label: {
                 Image(systemName: "pause.fill")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
             .help("暂停任务")
@@ -429,7 +429,7 @@ struct DownloadRow: View {
             Button { model.resume(rec.id) } label: {
                 Image(systemName: "play.fill")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
             .help("恢复任务")
@@ -438,7 +438,7 @@ struct DownloadRow: View {
             Button { model.retry(rec.id) } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
             .help("重试下载")
@@ -448,7 +448,7 @@ struct DownloadRow: View {
                 Button { model.retry(rec.id) } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 11, weight: .semibold))
-                        .frame(width: 26, height: 26)
+                        .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
                 .help("本地文件已不存在，重新下载")
@@ -465,11 +465,11 @@ struct DownloadRow: View {
                            color: rec.category.color,
                            size: 34)
 
-            // 紧凑三行结构：文件名 + 状态信息 + 底部进度条
-            VStack(alignment: .leading, spacing: 3) {
+            // 两行紧凑布局；进度条贴合条目底边，不额外撑高内容。
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Text(rec.filename)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.primary.opacity(0.82))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -479,9 +479,9 @@ struct DownloadRow: View {
                 }
 
                 HStack(spacing: 5) {
-                    StatusDot(color: statusColor, size: 6)
+                    StatusDot(color: statusColor, size: 5)
                     Text(Format.statusText(rec, speed: model.speeds[rec.id]))
-                        .font(.caption)
+                        .font(.system(size: 10.5))
                         .foregroundStyle(statusColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -504,23 +504,25 @@ struct DownloadRow: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
                 }
-
-                QDProgressBar(value: rec.progress >= 0 ? rec.progress : 0,
-                              height: 5,
-                              gradient: progressGradient)
-                    .opacity(showProgressBar ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.35), value: showProgressBar)
             }
 
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(backgroundColor)
                 .padding(.horizontal, 8)
         )
+        .overlay(alignment: .bottom) {
+            QDProgressBar(value: rec.progress >= 0 ? rec.progress : 0,
+                          height: 2,
+                          gradient: progressGradient)
+                .padding(.horizontal, 8)
+                .opacity(showProgressBar ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: showProgressBar)
+        }
         // 悬停/选中变色走 0.15s 渐变，替代瞬间跳变
         .animation(.easeOut(duration: 0.15), value: hovering)
         .animation(.easeOut(duration: 0.15), value: isSelected)
