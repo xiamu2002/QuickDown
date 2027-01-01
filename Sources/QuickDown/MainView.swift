@@ -280,6 +280,24 @@ private final class ToolbarConfigurationProbe: NSView {
         if #available(macOS 15.0, *) {
             toolbar.allowsDisplayModeCustomization = false
         }
+
+        // SwiftUI 的 .help 在原生 NSToolbarItem 上并非总能传递到实际悬停视图。
+        // 直接给工具栏项目及其 NSView 设置 tooltip，确保图标悬停时显示功能名称。
+        let tooltips: [String: String] = [
+            "清理已完成": "清理全部已完成记录",
+            "新建下载": "新建下载 (⌘N)",
+            "全部开始": "全部开始",
+            "全部暂停": "全部暂停",
+            "打开下载目录": "打开下载目录",
+            "设置": "设置"
+        ]
+        for item in toolbar.items {
+            let title = item.label
+            let tooltip = tooltips[title] ?? item.paletteLabel
+            guard !tooltip.isEmpty else { continue }
+            item.toolTip = tooltip
+            item.view?.toolTip = tooltip
+        }
     }
 }
 
