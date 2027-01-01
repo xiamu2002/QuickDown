@@ -465,23 +465,18 @@ struct DownloadRow: View {
                            color: rec.category.color,
                            size: 34)
 
-            // 固定三行结构，任何状态下高度一致：文件名行 + 进度条行 + 状态信息行，切换不跳动
-            VStack(alignment: .leading, spacing: 4) {
+            // 紧凑三行结构：文件名 + 状态信息 + 底部进度条
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(rec.filename)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(.primary.opacity(0.82))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
                     rowActionButton
                     CategoryTag(category: rec.category)
                 }
-
-                QDProgressBar(value: rec.progress >= 0 ? rec.progress : 0,
-                              height: 5,
-                              gradient: progressGradient)
-                    .opacity(showProgressBar ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.35), value: showProgressBar)
 
                 HStack(spacing: 5) {
                     StatusDot(color: statusColor, size: 6)
@@ -509,11 +504,17 @@ struct DownloadRow: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+
+                QDProgressBar(value: rec.progress >= 0 ? rec.progress : 0,
+                              height: 5,
+                              gradient: progressGradient)
+                    .opacity(showProgressBar ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.35), value: showProgressBar)
             }
 
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
