@@ -18,6 +18,8 @@ final class AppModel: ObservableObject {
     @Published var showAddSheet = false
     /// 等待确认的接管任务 id 队列（确认窗口逐个展示）
     @Published var confirmQueue: [UUID] = []
+    @Published private(set) var downloadDirectories: [String] = SettingsStore.shared.settings.downloadDirectories
+    @Published private(set) var defaultDownloadDirectory: String = SettingsStore.shared.settings.downloadDirectory
 
     private var lastSnapshot: [UUID: (bytes: Int64, date: Date)] = [:]
     private var ticker: Timer?
@@ -260,6 +262,19 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.open(URL(fileURLWithPath: dir))
     }
 
+    /// 将已配置的目录提升为第一项，并立即作为新下载的默认保存位置。
+    func setDefaultDownloadDirectory(_ directory: String) {
+        var updated = SettingsStore.shared.settings
+        guard let index = updated.downloadDirectories.firstIndex(of: directory) else { return }
+        if index > 0 {
+            updated.downloadDirectories.remove(at: index)
+            updated.downloadDirectories.insert(directory, at: 0)
+        }
+        updated.downloadDirectory = updated.downloadDirectories[0]
+        SettingsStore.shared.update { $0 = updated }
+        applySettings()
+    }
+
     // MARK: - 通知
 
     private func notifyCompleted(_ rec: DownloadRecord) {
@@ -285,6 +300,8 @@ final class AppModel: ObservableObject {
 
     func applySettings() {
         let s = SettingsStore.shared.settings
+        downloadDirectories = s.downloadDirectories
+        defaultDownloadDirectory = s.downloadDirectory
         manager.updateSettings(s)
         if server?.port != s.serverPort || server == nil {
             startServer()
