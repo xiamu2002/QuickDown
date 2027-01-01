@@ -202,6 +202,8 @@ struct MainView: View {
             }
             .labelStyle(.iconOnly)
             .help("打开默认下载目录；展开菜单可切换目录")
+            // 默认目录变化时重建原生菜单，确保勾选状态同步刷新。
+            .id(model.defaultDownloadDirectory)
         }
         ToolbarItem(placement: .automatic) {
             Button {
