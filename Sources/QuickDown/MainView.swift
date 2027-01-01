@@ -31,6 +31,8 @@ struct MainView: View {
         )
         .navigationTitle("速下")
         .toolbar { toolbarContent }
+        // 固定 macOS 原生工具栏为仅图标，并禁用用户自定义入口，避免出现“图标和文本”切换。
+        .background(IconOnlyToolbarConfigurator())
         // 新任务进入列表时自动聚焦并选中该任务；不改变用户已有的多选操作。
         .onReceive(NotificationCenter.default.publisher(for: .quickdownSelectionChanged)) { note in
             if let ids = note.object as? Set<UUID> { selectedIDs = ids }
@@ -194,6 +196,7 @@ struct MainView: View {
                 Label("设置", systemImage: "gearshape")
             }
             .labelStyle(.iconOnly)
+            .help("设置")
         }
     }
 
@@ -247,6 +250,33 @@ struct MainView: View {
 
 private extension Notification.Name {
     static let quickdownSelectionChanged = Notification.Name("QuickDownSelectionChanged")
+}
+
+/// 将 SwiftUI 主窗口背后的原生 NSToolbar 固定为仅图标，且不允许用户切换显示模式。
+private struct IconOnlyToolbarConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> ToolbarConfigurationProbe {
+        ToolbarConfigurationProbe()
+    }
+
+    func updateNSView(_ nsView: ToolbarConfigurationProbe, context: Context) {
+        nsView.applyToolbarConfiguration()
+    }
+}
+
+private final class ToolbarConfigurationProbe: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyToolbarConfiguration()
+        DispatchQueue.main.async { [weak self] in
+            self?.applyToolbarConfiguration()
+        }
+    }
+
+    func applyToolbarConfiguration() {
+        guard let toolbar = window?.toolbar else { return }
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+    }
 }
 
 // MARK: - 空状态图标
