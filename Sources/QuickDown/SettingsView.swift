@@ -24,7 +24,11 @@ struct SettingsView: View {
         }
         .frame(width: 520, height: 440)
         .onAppear {
+            settings = SettingsStore.shared.settings
             refreshLoginStatus()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("QuickDownDownloadDirectoriesChanged"))) { _ in
+            settings = SettingsStore.shared.settings
         }
         .onDisappear {
             apply()
