@@ -432,7 +432,7 @@ public final class DownloadManager: @unchecked Sendable {
             }
         }
         if deleted > 0 {
-            NSLog("QuickDown: 启动清理孤儿 .part 分片 %d 个（已配置目录）", deleted)
+            NSLog("QuickDown: 启动清理孤儿 .part 分片 \(deleted) 个（已配置目录）")
         }
     }
 
