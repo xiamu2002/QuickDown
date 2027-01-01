@@ -393,6 +393,14 @@ struct CategoryTag: View {
 
 // MARK: - 列表行
 
+/// 进度显示沿用下载条目卡片的完整轮廓，让底边与卡片底边共用同一条边。
+private struct DownloadRowCardShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .path(in: CGRect(x: 8, y: 0, width: rect.width - 16, height: rect.height))
+    }
+}
+
 struct DownloadRow: View {
     @EnvironmentObject private var model: AppModel
     let selectedIDs: Set<UUID>
@@ -516,12 +524,25 @@ struct DownloadRow: View {
                 .padding(.horizontal, 8)
         )
         .overlay(alignment: .bottom) {
-            QDProgressBar(value: rec.progress >= 0 ? rec.progress : 0,
-                          height: 2,
-                          gradient: progressGradient)
-                .padding(.horizontal, 14)
-                .opacity(showProgressBar ? 1 : 0)
-                .animation(.easeInOut(duration: 0.35), value: showProgressBar)
+            GeometryReader { geometry in
+                ZStack(alignment: .bottomLeading) {
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.08))
+                        .frame(width: geometry.size.width - 16, height: 2)
+                        .offset(x: 8)
+                    Rectangle()
+                        .fill(progressGradient)
+                        .frame(
+                            width: max(2, (geometry.size.width - 16) * min(max(rec.progress, 0), 1)),
+                            height: 2
+                        )
+                        .offset(x: 8)
+                }
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .clipShape(DownloadRowCardShape())
+            }
+            .opacity(showProgressBar ? 1 : 0)
+            .animation(.easeInOut(duration: 0.35), value: showProgressBar)
         }
         // 悬停/选中变色走 0.15s 渐变，替代瞬间跳变
         .animation(.easeOut(duration: 0.15), value: hovering)
